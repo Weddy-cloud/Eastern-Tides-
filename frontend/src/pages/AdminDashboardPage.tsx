@@ -3,11 +3,9 @@ import { Plus, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { createCourse, getCourses } from "../api/courses";
-import { useCurrentUser } from "../hooks/useCurrentUser";
 import type { CreateCoursePayload } from "../types/course";
 
 export default function AdminDashboardPage() {
-  const { data: user } = useCurrentUser();
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState<CreateCoursePayload>({
     code: "",

@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import close_db, connect_db
-from app.routers import auth, chat, courses, health, materials
+from app.routers import assignments, auth, chat, courses, health, materials
 
 
 @asynccontextmanager
@@ -35,3 +35,4 @@ app.include_router(auth.router)
 app.include_router(courses.router)
 app.include_router(materials.router)
 app.include_router(chat.router)
+app.include_router(assignments.router)

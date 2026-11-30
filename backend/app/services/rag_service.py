@@ -213,3 +213,78 @@ Student question: {question}"""
         "sources": sources,
         "no_results": False,
     }
+
+
+async def search_materials_for_assignment(
+    course_id: str,
+    question: str,
+    db: AsyncIOMotorDatabase,
+) -> dict:
+    question_embeddings = await generate_embeddings([question])
+    question_embedding = question_embeddings[0]
+
+    results = await query_vectors(
+        course_id,
+        question_embedding,
+        top_k=settings.rag_top_k * 2,
+    )
+
+    if not results or results[0]["score"] < settings.rag_similarity_threshold:
+        return {
+            "query": question,
+            "sources": [],
+            "no_results": True,
+        }
+
+    source_map: dict[str, dict] = {}
+
+    for r in results:
+        meta = r["metadata"]
+        material_id = meta.get("material_id", "")
+        material_title = meta.get("material_title", "")
+        file_name = meta.get("file_name", "")
+        page_number = meta.get("page_number", 0)
+        text = meta.get("text", "")
+        score = r["score"]
+
+        if material_id not in source_map:
+            material = await db.materials.find_one(
+                {"_id": __import__("bson").ObjectId(material_id)}
+            )
+            source_map[material_id] = {
+                "material_id": material_id,
+                "material_title": material_title,
+                "file_name": file_name,
+                "file_url": material.get("file_url", "") if material else "",
+                "pages": set(),
+                "relevance_score": score,
+                "snippet": text[:300],
+            }
+        else:
+            source_map[material_id]["relevance_score"] = max(
+                source_map[material_id]["relevance_score"], score
+            )
+        source_map[material_id]["pages"].add(page_number)
+
+    sources = sorted(
+        [
+            {
+                "material_id": s["material_id"],
+                "material_title": s["material_title"],
+                "file_name": s["file_name"],
+                "file_url": s["file_url"],
+                "pages": sorted(s["pages"]),
+                "relevance_score": round(s["relevance_score"], 4),
+                "snippet": s["snippet"],
+            }
+            for s in source_map.values()
+        ],
+        key=lambda x: x["relevance_score"],
+        reverse=True,
+    )
+
+    return {
+        "query": question,
+        "sources": sources,
+        "no_results": False,
+    }

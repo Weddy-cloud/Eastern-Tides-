@@ -5,6 +5,8 @@ import RoleGuard from "./components/auth/RoleGuard";
 import PageLayout from "./components/layout/PageLayout";
 import AdminCourseManagePage from "./pages/AdminCourseManagePage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
+import AnalyticsDashboardPage from "./pages/AnalyticsDashboardPage";
+import AssignmentHelperPage from "./pages/AssignmentHelperPage";
 import CourseDetailPage from "./pages/CourseDetailPage";
 import CoursesPage from "./pages/CoursesPage";
 import DashboardPage from "./pages/DashboardPage";
@@ -38,6 +40,7 @@ export default function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/courses" element={<CoursesPage />} />
           <Route path="/courses/:courseId" element={<CourseDetailPage />} />
+          <Route path="/courses/:courseId/ask" element={<AssignmentHelperPage />} />
         </Route>
       </Route>
 
@@ -47,6 +50,7 @@ export default function App() {
             <Route path="/admin" element={<AdminDashboardPage />} />
             <Route path="/admin/courses/:courseId" element={<AdminCourseManagePage />} />
             <Route path="/admin/courses/:courseId/upload" element={<MaterialUploadPage />} />
+            <Route path="/admin/courses/:courseId/analytics" element={<AnalyticsDashboardPage />} />
           </Route>
         </Route>
       </Route>

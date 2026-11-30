@@ -1,5 +1,6 @@
-import { Bot, User } from "lucide-react";
+import { Bot, ThumbsDown, ThumbsUp, User } from "lucide-react";
 import type { ChatSource } from "../../types/chat";
+import { cn } from "../../lib/utils";
 import CitationLink from "./CitationLink";
 
 interface ChatMessageBubbleProps {
@@ -7,6 +8,8 @@ interface ChatMessageBubbleProps {
   content: string;
   sources?: ChatSource[];
   no_results?: boolean;
+  feedback?: number | null;
+  onFeedback?: (value: number) => void;
 }
 
 export default function ChatMessageBubble({
@@ -14,6 +17,8 @@ export default function ChatMessageBubble({
   content,
   sources,
   no_results,
+  feedback,
+  onFeedback,
 }: ChatMessageBubbleProps) {
   return (
     <div className={`flex gap-3 ${role === "user" ? "flex-row-reverse" : ""}`}>
@@ -41,6 +46,36 @@ export default function ChatMessageBubble({
             {sources.map((source) => (
               <CitationLink key={source.material_id} source={source} />
             ))}
+          </div>
+        )}
+
+        {role === "bot" && onFeedback && (
+          <div className="mt-2 flex items-center gap-1 border-t border-gray-200/50 pt-2">
+            <span className="mr-1 text-xs text-gray-400">Helpful?</span>
+            <button
+              onClick={() => onFeedback(1)}
+              className={cn(
+                "rounded p-1 transition-colors",
+                feedback === 1
+                  ? "bg-green-100 text-green-600"
+                  : "text-gray-400 hover:bg-gray-200 hover:text-gray-600",
+              )}
+              aria-label="Thumbs up"
+            >
+              <ThumbsUp className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => onFeedback(-1)}
+              className={cn(
+                "rounded p-1 transition-colors",
+                feedback === -1
+                  ? "bg-red-100 text-red-600"
+                  : "text-gray-400 hover:bg-gray-200 hover:text-gray-600",
+              )}
+              aria-label="Thumbs down"
+            >
+              <ThumbsDown className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
       </div>

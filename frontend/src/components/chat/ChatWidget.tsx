@@ -1,4 +1,4 @@
-import { MessageSquare, Minimize2, X } from "lucide-react";
+import { MessageSquare, Minimize2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useChat } from "../../hooks/useChat";
 import ChatInput from "./ChatInput";
@@ -11,7 +11,7 @@ interface ChatWidgetProps {
 
 export default function ChatWidget({ courseId, courseName }: ChatWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const { messages, isLoading, sendMessage } = useChat(courseId);
+  const { messages, isLoading, sendMessage, submitFeedback } = useChat(courseId);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,8 +32,8 @@ export default function ChatWidget({ courseId, courseName }: ChatWidgetProps) {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex h-[500px] w-[380px] flex-col rounded-xl border border-gray-200 bg-white shadow-2xl">
-      <div className="flex items-center justify-between rounded-t-xl bg-primary px-4 py-3 text-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-white sm:inset-auto sm:bottom-6 sm:right-6 sm:h-[500px] sm:w-[380px] sm:rounded-xl sm:border sm:border-gray-200 sm:shadow-2xl">
+      <div className="flex items-center justify-between bg-primary px-4 py-3 text-white sm:rounded-t-xl">
         <div>
           <p className="text-sm font-semibold">Course Assistant</p>
           <p className="text-xs opacity-80">{courseName}</p>
@@ -66,6 +66,12 @@ export default function ChatWidget({ courseId, courseName }: ChatWidgetProps) {
             content={msg.content}
             sources={msg.sources}
             no_results={msg.no_results}
+            feedback={msg.feedback}
+            onFeedback={
+              msg.role === "bot" && msg.messageId
+                ? (value) => submitFeedback(msg.messageId!, value)
+                : undefined
+            }
           />
         ))}
 
@@ -81,7 +87,7 @@ export default function ChatWidget({ courseId, courseName }: ChatWidgetProps) {
         )}
       </div>
 
-      <div className="border-t border-gray-200 p-3">
+      <div className="border-t border-gray-200 p-3 pb-safe">
         <ChatInput onSend={sendMessage} disabled={isLoading} />
       </div>
     </div>

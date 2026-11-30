@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, BarChart3, Plus, Trash2 } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { getCourse } from "../api/courses";
 import { deleteMaterial, getMaterials } from "../api/materials";
@@ -44,13 +44,22 @@ export default function AdminCourseManagePage() {
           </h1>
           <p className="mt-1 text-gray-600">Manage materials for this course</p>
         </div>
-        <Link
-          to={`/admin/courses/${courseId}/upload`}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark"
-        >
-          <Plus className="h-4 w-4" />
-          Upload Material
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            to={`/admin/courses/${courseId}/analytics`}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            <BarChart3 className="h-4 w-4" />
+            Analytics
+          </Link>
+          <Link
+            to={`/admin/courses/${courseId}/upload`}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark"
+          >
+            <Plus className="h-4 w-4" />
+            Upload Material
+          </Link>
+        </div>
       </div>
 
       {isLoading ? (

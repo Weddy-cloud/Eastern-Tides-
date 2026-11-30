@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { askQuestion } from "../api/chat";
+import { askQuestion, submitFeedback as apiFeedback } from "../api/chat";
 import type { ChatResponse, ChatSource } from "../types/chat";
 
 interface Message {
@@ -8,6 +8,8 @@ interface Message {
   content: string;
   sources?: ChatSource[];
   no_results?: boolean;
+  messageId?: string;
+  feedback?: number | null;
 }
 
 export function useChat(courseId: string) {
@@ -31,6 +33,8 @@ export function useChat(courseId: string) {
         content: response.answer,
         sources: response.sources,
         no_results: response.no_results,
+        messageId: response.message_id,
+        feedback: null,
       };
       setMessages((prev) => [...prev, botMsg]);
     } catch {
@@ -46,7 +50,20 @@ export function useChat(courseId: string) {
     }
   };
 
+  const submitFeedback = async (messageId: string, value: number) => {
+    try {
+      await apiFeedback(courseId, messageId, value);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.messageId === messageId ? { ...m, feedback: value } : m
+        ),
+      );
+    } catch {
+      // silently fail
+    }
+  };
+
   const clearMessages = () => setMessages([]);
 
-  return { messages, isLoading, sendMessage, clearMessages };
+  return { messages, isLoading, sendMessage, clearMessages, submitFeedback };
 }
