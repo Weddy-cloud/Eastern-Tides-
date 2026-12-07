@@ -6,4 +6,4 @@ venv/
 .venv/
 *.egg-info/
 .env
-.DS_Store
+.DS_Store.pytest_cache/

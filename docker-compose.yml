@@ -1,0 +1,22 @@
+# Full stack for local or single-host deploys. Uses your backend/.env and frontend/.env values.
+services:
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      CORS_ORIGINS: http://localhost:8080
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:?set VITE_CLERK_PUBLISHABLE_KEY}
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    restart: unless-stopped

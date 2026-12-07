@@ -1,0 +1,73 @@
+import { useQuery } from "@tanstack/react-query";
+import { BarChart3, ExternalLink, FolderOpen, HelpCircle, Inbox, Megaphone, Settings } from "lucide-react";
+import { useParams } from "react-router-dom";
+import { getReviewInbox } from "../../api/community";
+import { getCourse } from "../../api/courses";
+import AnnouncementsManager from "../../components/teach/AnnouncementsManager";
+import CourseSettings from "../../components/teach/CourseSettings";
+import FaqManager from "../../components/teach/FaqManager";
+import InsightsPanel from "../../components/teach/InsightsPanel";
+import MaterialsManager from "../../components/teach/MaterialsManager";
+import ReviewInbox from "../../components/teach/ReviewInbox";
+import { CourseCode } from "../../components/ui/Badge";
+import { ButtonLink } from "../../components/ui/Button";
+import PageHeader from "../../components/ui/PageHeader";
+import { PageSpinner } from "../../components/ui/Spinner";
+import Tabs, { useTabParam, type TabDef } from "../../components/ui/Tabs";
+import { pluralize } from "../../lib/utils";
+import NotFoundPage from "../NotFoundPage";
+
+type Tab = "materials" | "inbox" | "faq" | "announcements" | "insights" | "settings";
+
+export default function ManageCoursePage() {
+  const { courseId = "" } = useParams();
+  const courseQ = useQuery({ queryKey: ["course", courseId], queryFn: () => getCourse(courseId) });
+  const inboxQ = useQuery({
+    queryKey: ["review", courseId],
+    queryFn: () => getReviewInbox(courseId),
+    enabled: !!courseQ.data?.can_manage,
+  });
+
+  const tabs: TabDef<Tab>[] = [
+    { id: "materials", label: "Materials", icon: <FolderOpen className="h-3.5 w-3.5" /> },
+    { id: "inbox", label: "Review inbox", count: inboxQ.data?.length, icon: <Inbox className="h-3.5 w-3.5" /> },
+    { id: "faq", label: "FAQ", icon: <HelpCircle className="h-3.5 w-3.5" /> },
+    { id: "announcements", label: "Announcements", icon: <Megaphone className="h-3.5 w-3.5" /> },
+    { id: "insights", label: "Insights", icon: <BarChart3 className="h-3.5 w-3.5" /> },
+    { id: "settings", label: "Settings", icon: <Settings className="h-3.5 w-3.5" /> },
+  ];
+  const [tab, setTab] = useTabParam(tabs, "materials");
+
+  if (courseQ.isLoading) return <PageSpinner />;
+  const course = courseQ.data;
+  if (!course || !course.can_manage) return <NotFoundPage embedded />;
+
+  return (
+    <div>
+      <PageHeader
+        back={{ to: "/teach", label: "My courses" }}
+        eyebrow={
+          <span className="flex items-center gap-3">
+            <CourseCode code={course.code} />
+            <span>
+              {pluralize(course.student_count, "student")} · {pluralize(course.material_count, "material")}
+            </span>
+          </span>
+        }
+        title={course.title}
+        actions={
+          <ButtonLink to={`/courses/${course.id}`} variant="secondary" size="sm">
+            <ExternalLink className="h-3.5 w-3.5" /> Student view
+          </ButtonLink>
+        }
+      />
+      <Tabs tabs={tabs} value={tab} onChange={setTab} className="mb-8" />
+      {tab === "materials" && <MaterialsManager courseId={course.id} />}
+      {tab === "inbox" && <ReviewInbox courseId={course.id} />}
+      {tab === "faq" && <FaqManager courseId={course.id} />}
+      {tab === "announcements" && <AnnouncementsManager courseId={course.id} />}
+      {tab === "insights" && <InsightsPanel courseId={course.id} />}
+      {tab === "settings" && <CourseSettings course={course} />}
+    </div>
+  );
+}

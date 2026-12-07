@@ -1,24 +1,68 @@
+import re
+from datetime import datetime, timezone
+
 from bson import ObjectId
+from fastapi import HTTPException, status
 
 
-def to_object_id(id_str: str) -> ObjectId:
-    try:
-        return ObjectId(id_str)
-    except Exception:
-        raise ValueError(f"Invalid ObjectId: {id_str}")
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
-def serialize_doc(doc: dict) -> dict:
+def as_utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def to_object_id(id_str: str | ObjectId) -> ObjectId:
+    if isinstance(id_str, ObjectId):
+        return id_str
+    if not isinstance(id_str, str) or not ObjectId.is_valid(id_str):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid ID")
+    return ObjectId(id_str)
+
+
+def _convert(value):
+    if isinstance(value, ObjectId):
+        return str(value)
+    if isinstance(value, list):
+        return [_convert(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _convert(v) for k, v in value.items()}
+    return value
+
+
+def serialize_doc(doc: dict | None) -> dict | None:
     if doc is None:
-        return doc
-    doc["id"] = str(doc.pop("_id"))
-    for key, value in doc.items():
-        if isinstance(value, ObjectId):
-            doc[key] = str(value)
-        elif isinstance(value, list):
-            doc[key] = [str(item) if isinstance(item, ObjectId) else item for item in value]
-    return doc
+        return None
+    out = {k: _convert(v) for k, v in doc.items() if k != "_id"}
+    if "_id" in doc:
+        out["id"] = str(doc["_id"])
+    return out
 
 
 def serialize_docs(docs: list[dict]) -> list[dict]:
     return [serialize_doc(doc) for doc in docs]
+
+
+def full_name(user: dict | None) -> str:
+    if not user:
+        return ""
+    return f"{user.get('first_name', '') or ''} {user.get('last_name', '') or ''}".strip()
+
+
+def safe_regex(term: str, max_len: int = 100) -> str:
+    """Escape user input so it can be used inside a Mongo $regex without injection or ReDoS."""
+    return re.escape(term.strip()[:max_len])
+
+
+_FILENAME_UNSAFE = re.compile(r"[^A-Za-z0-9._ -]+")
+
+
+def sanitize_filename(name: str, default: str = "material.pdf") -> str:
+    name = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    name = _FILENAME_UNSAFE.sub("_", name).strip(" ._")
+    return name[:150] or default
+
+
+def normalize_question(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", text.lower())).strip()

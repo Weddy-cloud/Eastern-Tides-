@@ -1,9 +1,19 @@
-from pydantic_settings import BaseSettings
+from functools import cached_property
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
     app_env: str = "development"
+    log_level: str = "INFO"
+    log_json: bool = False
     cors_origins: str = "http://localhost:5173"
+    frontend_url: str = "http://localhost:5173"
+    # Comma-separated emails that are promoted to admin on sign-in (bootstrap only).
+    admin_emails: str = ""
 
     mongodb_uri: str
     mongodb_db_name: str = "eastern_tides"
@@ -11,6 +21,8 @@ class Settings(BaseSettings):
     clerk_secret_key: str
     clerk_publishable_key: str
     clerk_webhook_secret: str = ""
+    # Comma-separated list of allowed `azp` claims (frontend origins). Empty disables the check.
+    clerk_authorized_parties: str = ""
 
     cloudinary_cloud_name: str
     cloudinary_api_key: str
@@ -27,13 +39,48 @@ class Settings(BaseSettings):
     embedding_dimension: int = 384
     chunk_size: int = 500
     chunk_overlap: int = 50
-    rag_top_k: int = 5
+    rag_top_k: int = 6
     rag_similarity_threshold: float = 0.3
+    faq_match_threshold: float = 0.82
     llm_model: str = "llama-3.3-70b-versatile"
+    llm_fast_model: str = "llama-3.1-8b-instant"
     llm_temperature: float = 0.2
     llm_max_tokens: int = 1024
+    llm_timeout_seconds: float = 60.0
+    chat_history_turns: int = 3
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    max_upload_mb: int = 25
+    max_pdf_pages: int = 400
+    ingestion_concurrency: int = 2
+
+    rate_limit_chat_per_minute: int = 15
+    rate_limit_study_per_minute: int = 5
+    rate_limit_upload_per_hour: int = 60
+
+    @field_validator("app_env")
+    @classmethod
+    def _normalize_env(cls, v: str) -> str:
+        return v.strip().lower()
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @cached_property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @cached_property
+    def admin_email_set(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
+
+    @cached_property
+    def authorized_party_list(self) -> list[str]:
+        return [p.strip() for p in self.clerk_authorized_parties.split(",") if p.strip()]
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
 
 
 settings = Settings()

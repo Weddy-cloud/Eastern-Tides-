@@ -6,28 +6,46 @@ export interface ChatSource {
   pages: number[];
 }
 
+export interface Citation {
+  index: number;
+  material_id: string;
+  material_title: string;
+  file_name: string;
+  file_url: string;
+  page: number;
+  snippet: string;
+  score: number;
+}
+
 export interface ChatMessage {
   id: string;
   question: string;
   answer: string;
   sources: ChatSource[];
+  citations: Citation[];
   no_results: boolean;
+  verified: boolean;
+  session_id: string | null;
   created_at: string;
   feedback: number | null;
+  lecturer_reply: string | null;
 }
 
-export interface AskPayload {
-  question: string;
+export interface ChatSession {
+  session_id: string;
+  title: string;
+  message_count: number;
+  last_message_at: string;
 }
 
 export interface ChatResponse {
   answer: string;
   sources: ChatSource[];
+  citations: Citation[];
   no_results: boolean;
+  verified: boolean;
   message_id: string;
 }
-
-// Assignment Helper types
 
 export interface AssignmentSource {
   material_id: string;
@@ -35,6 +53,7 @@ export interface AssignmentSource {
   file_name: string;
   file_url: string;
   pages: number[];
+  best_page: number | null;
   relevance_score: number;
   snippet: string;
 }
@@ -45,24 +64,16 @@ export interface AssignmentSearchResponse {
   no_results: boolean;
 }
 
-// Analytics types
-
-export interface TopicStat {
-  topic: string;
-  count: number;
-}
-
-export interface MaterialUsageStat {
-  material_id: string;
-  material_title: string;
-  citation_count: number;
-}
-
 export interface AnalyticsData {
   total_questions: number;
   unanswered_count: number;
   positive_feedback: number;
   negative_feedback: number;
-  top_topics: TopicStat[];
-  material_usage: MaterialUsageStat[];
+  active_students: number;
+  enrolled_students: number;
+  open_review_count: number;
+  faq_hits: number;
+  top_topics: { topic: string; count: number }[];
+  material_usage: { material_id: string; material_title: string; citation_count: number }[];
+  daily: { date: string; questions: number; unanswered: number }[];
 }

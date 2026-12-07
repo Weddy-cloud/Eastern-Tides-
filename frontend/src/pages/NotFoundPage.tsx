@@ -1,16 +1,15 @@
-import { Link } from "react-router-dom";
+import { ButtonLink } from "../components/ui/Button";
+import { cn } from "../lib/utils";
 
-export default function NotFoundPage() {
+export default function NotFoundPage({ embedded = false }: { embedded?: boolean }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50">
-      <h1 className="text-6xl font-bold text-gray-900">404</h1>
-      <p className="mt-2 text-gray-600">Page not found</p>
-      <Link
-        to="/"
-        className="mt-6 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark"
-      >
-        Go Home
-      </Link>
+    <div className={cn("flex flex-col items-center justify-center px-6 text-center", embedded ? "py-24" : "min-h-screen")}>
+      <p className="eyebrow">404</p>
+      <h1 className="mt-2 text-4xl">This page drifted away.</h1>
+      <p className="mt-3 max-w-sm text-sm text-muted">The link may be old, or the course may have been removed.</p>
+      <ButtonLink to="/dashboard" className="mt-6">
+        Back to home
+      </ButtonLink>
     </div>
   );
 }

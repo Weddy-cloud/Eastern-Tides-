@@ -1,7 +1,13 @@
+import asyncio
+import logging
+
 import cloudinary
 import cloudinary.uploader
 
 from app.config import settings
+from app.core.errors import ExternalServiceError
+
+logger = logging.getLogger(__name__)
 
 _configured = False
 
@@ -18,15 +24,22 @@ def _ensure_configured():
         _configured = True
 
 
-async def upload_file(file_bytes: bytes, filename: str, course_id: str) -> dict:
+async def upload_file(file_bytes: bytes, public_id: str, course_id: str) -> dict:
+    """Upload a PDF. `public_id` must be unique (we use the material id) so that two
+    files with the same name never overwrite each other."""
     _ensure_configured()
-    result = cloudinary.uploader.upload(
-        file_bytes,
-        resource_type="raw",
-        folder=f"eastern-tides/{course_id}",
-        public_id=filename,
-        overwrite=True,
-    )
+    try:
+        result = await asyncio.to_thread(
+            cloudinary.uploader.upload,
+            file_bytes,
+            resource_type="raw",
+            folder=f"eastern-tides/{course_id}",
+            public_id=f"{public_id}.pdf",
+            overwrite=False,
+            unique_filename=False,
+        )
+    except Exception as e:
+        raise ExternalServiceError("file-storage", str(e))
     return {
         "secure_url": result["secure_url"],
         "public_id": result["public_id"],
@@ -34,6 +47,11 @@ async def upload_file(file_bytes: bytes, filename: str, course_id: str) -> dict:
     }
 
 
-async def delete_file(public_id: str):
+async def delete_file(public_id: str) -> None:
+    if not public_id:
+        return
     _ensure_configured()
-    cloudinary.uploader.destroy(public_id, resource_type="raw")
+    try:
+        await asyncio.to_thread(cloudinary.uploader.destroy, public_id, resource_type="raw", invalidate=True)
+    except Exception:
+        logger.exception("Failed to delete Cloudinary asset %s", public_id)

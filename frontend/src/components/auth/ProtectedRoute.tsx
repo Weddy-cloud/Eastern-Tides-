@@ -1,20 +1,10 @@
 import { RedirectToSignIn, useAuth } from "@clerk/react";
 import { Outlet } from "react-router-dom";
+import { PageSpinner } from "../ui/Spinner";
 
 export default function ProtectedRoute() {
   const { isLoaded, isSignedIn } = useAuth();
-
-  if (!isLoaded) {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    );
-  }
-
-  if (!isSignedIn) {
-    return <RedirectToSignIn />;
-  }
-
+  if (!isLoaded) return <PageSpinner />;
+  if (!isSignedIn) return <RedirectToSignIn />;
   return <Outlet />;
 }

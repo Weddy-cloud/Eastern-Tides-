@@ -1,17 +1,38 @@
-from datetime import datetime, timezone
+import logging
 
+from bson import ObjectId
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo import ReturnDocument
 
-from app.database import get_database
-from app.dependencies import get_current_user, get_db
-from app.models.material import MaterialResponse
+from app.config import settings
+from app.core.rate_limit import upload_limit
+from app.dependencies import ensure_can_manage, get_course_or_404, get_current_user, get_db
+from app.models.material import MaterialResponse, MaterialUpdate
 from app.services.cloudinary_service import delete_file, upload_file
-from app.services.pinecone_service import delete_material_vectors
-from app.services.rag_service import ingest_material
-from app.utils.helpers import serialize_doc, to_object_id
+from app.services.ingestion_service import ingest_material, remove_material_index
+from app.services.notification_service import audit
+from app.services.pdf_service import looks_like_pdf
+from app.utils.helpers import sanitize_filename, serialize_doc, to_object_id, utcnow
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["materials"])
+
+VALID_TYPES = ("slides", "past_question", "notes", "other")
+
+
+def _material_response(doc: dict) -> dict:
+    out = serialize_doc(doc)
+    out.setdefault("status", "ready" if doc.get("is_indexed") else ("failed" if doc.get("index_error") else "queued"))
+    return out
+
+
+async def get_material_or_404(db: AsyncIOMotorDatabase, material_id: str) -> dict:
+    material = await db.materials.find_one({"_id": to_object_id(material_id)})
+    if not material:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Material not found")
+    return material
 
 
 @router.get("/api/v1/courses/{course_id}/materials", response_model=list[MaterialResponse])
@@ -21,14 +42,12 @@ async def list_materials(
     db: AsyncIOMotorDatabase = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    oid = to_object_id(course_id)
-    query: dict = {"course_id": oid}
+    course = await get_course_or_404(db, course_id)
+    query: dict = {"course_id": course["_id"]}
     if type:
         query["type"] = type
-
-    cursor = db.materials.find(query).sort("created_at", -1)
-    materials = await cursor.to_list(length=200)
-    return [serialize_doc(m) for m in materials]
+    materials = await db.materials.find(query).sort([("week", 1), ("created_at", -1)]).to_list(length=500)
+    return [_material_response(m) for m in materials]
 
 
 @router.post(
@@ -39,62 +58,58 @@ async def list_materials(
 async def upload_material(
     course_id: str,
     background_tasks: BackgroundTasks,
-    title: str = Form(...),
+    title: str = Form(..., min_length=1, max_length=200),
     type: str = Form(...),
+    week: int | None = Form(None, ge=0, le=52),
+    description: str = Form("", max_length=1000),
     file: UploadFile = File(...),
     db: AsyncIOMotorDatabase = Depends(get_db),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(upload_limit),
 ):
-    course_oid = to_object_id(course_id)
-    course = await db.courses.find_one({"_id": course_oid})
-    if not course:
-        raise HTTPException(status_code=404, detail="Course not found")
+    course = await get_course_or_404(db, course_id)
+    ensure_can_manage(user, course)
 
-    if user.get("role") not in ("lecturer", "admin") and course.get("lecturer_id") != user["_id"]:
-        raise HTTPException(status_code=403, detail="Not authorized to upload materials")
-
-    if type not in ("slides", "past_question", "notes", "other"):
+    if type not in VALID_TYPES:
         raise HTTPException(status_code=400, detail="Invalid material type")
 
-    file_bytes = await file.read()
-    file_name = file.filename or "material.pdf"
+    file_bytes = await file.read(settings.max_upload_bytes + 1)
+    if len(file_bytes) > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail=f"File is larger than {settings.max_upload_mb} MB")
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="The file is empty")
+    if not looks_like_pdf(file_bytes):
+        raise HTTPException(status_code=415, detail="Only PDF files are supported")
 
-    cloud_result = await upload_file(
-        file_bytes,
-        file_name.rsplit(".", 1)[0],
-        course_id,
-    )
+    material_oid = ObjectId()
+    file_name = sanitize_filename(file.filename or "material.pdf")
+    cloud = await upload_file(file_bytes, str(material_oid), course_id)
 
-    now = datetime.now(timezone.utc)
+    now = utcnow()
     doc = {
-        "course_id": course_oid,
-        "title": title,
+        "_id": material_oid,
+        "course_id": course["_id"],
+        "title": title.strip(),
         "type": type,
-        "file_url": cloud_result["secure_url"],
-        "cloudinary_public_id": cloud_result["public_id"],
+        "week": week,
+        "description": description.strip(),
+        "file_url": cloud["secure_url"],
+        "cloudinary_public_id": cloud["public_id"],
         "file_name": file_name,
-        "file_size": cloud_result["bytes"],
+        "file_size": cloud["bytes"],
         "page_count": 0,
+        "chunk_count": 0,
         "uploaded_by": user["_id"],
+        "status": "queued",
         "is_indexed": False,
         "index_error": None,
         "created_at": now,
         "updated_at": now,
     }
-    result = await db.materials.insert_one(doc)
-    doc["_id"] = result.inserted_id
-
-    await db.courses.update_one({"_id": course_oid}, {"$inc": {"material_count": 1}})
-
-    background_tasks.add_task(
-        ingest_material,
-        str(doc["_id"]),
-        course_id,
-        cloud_result["secure_url"],
-        get_database(),
-    )
-
-    return serialize_doc(doc)
+    await db.materials.insert_one(doc)
+    await db.courses.update_one({"_id": course["_id"]}, {"$inc": {"material_count": 1}, "$set": {"updated_at": now}})
+    background_tasks.add_task(ingest_material, str(material_oid), db, file_bytes)
+    await audit(db, user, "material.upload", "material", material_oid, {"course_id": course_id, "title": title})
+    return _material_response(doc)
 
 
 @router.get("/api/v1/materials/{material_id}", response_model=MaterialResponse)
@@ -103,10 +118,48 @@ async def get_material(
     db: AsyncIOMotorDatabase = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    material = await db.materials.find_one({"_id": to_object_id(material_id)})
-    if not material:
-        raise HTTPException(status_code=404, detail="Material not found")
-    return serialize_doc(material)
+    return _material_response(await get_material_or_404(db, material_id))
+
+
+@router.patch("/api/v1/materials/{material_id}", response_model=MaterialResponse)
+async def update_material(
+    material_id: str,
+    payload: MaterialUpdate,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    material = await get_material_or_404(db, material_id)
+    course = await get_course_or_404(db, str(material["course_id"]))
+    ensure_can_manage(user, course)
+    update = payload.model_dump(exclude_unset=True)
+    if not update:
+        return _material_response(material)
+    update["updated_at"] = utcnow()
+    updated = await db.materials.find_one_and_update(
+        {"_id": material["_id"]}, {"$set": update}, return_document=ReturnDocument.AFTER
+    )
+    return _material_response(updated)
+
+
+@router.post("/api/v1/materials/{material_id}/reindex", response_model=MaterialResponse)
+async def reindex_material(
+    material_id: str,
+    background_tasks: BackgroundTasks,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    material = await get_material_or_404(db, material_id)
+    course = await get_course_or_404(db, str(material["course_id"]))
+    ensure_can_manage(user, course)
+    if material.get("status") == "processing":
+        raise HTTPException(status_code=409, detail="This material is already being indexed")
+    updated = await db.materials.find_one_and_update(
+        {"_id": material["_id"]},
+        {"$set": {"status": "queued", "index_error": None, "updated_at": utcnow()}},
+        return_document=ReturnDocument.AFTER,
+    )
+    background_tasks.add_task(ingest_material, material_id, db, None, False)
+    return _material_response(updated)
 
 
 @router.delete("/api/v1/materials/{material_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -115,25 +168,15 @@ async def delete_material_endpoint(
     db: AsyncIOMotorDatabase = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    oid = to_object_id(material_id)
-    material = await db.materials.find_one({"_id": oid})
-    if not material:
-        raise HTTPException(status_code=404, detail="Material not found")
+    material = await get_material_or_404(db, material_id)
+    course = await get_course_or_404(db, str(material["course_id"]))
+    ensure_can_manage(user, course)
 
-    course = await db.courses.find_one({"_id": material["course_id"]})
-    if user.get("role") not in ("lecturer", "admin") and (
-        not course or course.get("lecturer_id") != user["_id"]
-    ):
-        raise HTTPException(status_code=403, detail="Not authorized to delete this material")
-
-    await delete_file(material["cloudinary_public_id"])
-    await delete_material_vectors(str(material["course_id"]), material_id)
-    await db.material_chunks.delete_many({"material_id": oid})
-    await db.materials.delete_one({"_id": oid})
-    await db.courses.update_one(
-        {"_id": material["course_id"]},
-        {"$inc": {"material_count": -1}},
-    )
+    await remove_material_index(db, material)
+    await delete_file(material.get("cloudinary_public_id", ""))
+    await db.materials.delete_one({"_id": material["_id"]})
+    await db.courses.update_one({"_id": material["course_id"], "material_count": {"$gt": 0}}, {"$inc": {"material_count": -1}})
+    await audit(db, user, "material.delete", "material", material["_id"], {"title": material.get("title")})
 
 
 @router.get("/api/v1/materials/{material_id}/download")
@@ -142,7 +185,5 @@ async def get_download_url(
     db: AsyncIOMotorDatabase = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    material = await db.materials.find_one({"_id": to_object_id(material_id)})
-    if not material:
-        raise HTTPException(status_code=404, detail="Material not found")
-    return {"url": material["file_url"]}
+    material = await get_material_or_404(db, material_id)
+    return {"url": material["file_url"], "file_name": material.get("file_name", "")}
