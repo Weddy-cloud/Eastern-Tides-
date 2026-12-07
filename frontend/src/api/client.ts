@@ -6,14 +6,20 @@ const apiClient = axios.create({
   baseURL: `${API_URL}/api/v1`,
 });
 
-export function setAuthToken(getToken: () => Promise<string | null>) {
-  apiClient.interceptors.request.use(async (config) => {
-    const token = await getToken();
+let _getToken: (() => Promise<string | null>) | null = null;
+
+apiClient.interceptors.request.use(async (config) => {
+  if (_getToken) {
+    const token = await _getToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    return config;
-  });
+  }
+  return config;
+});
+
+export function setAuthToken(getToken: () => Promise<string | null>) {
+  _getToken = getToken;
 }
 
 export default apiClient;

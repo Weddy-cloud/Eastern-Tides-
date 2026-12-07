@@ -15,6 +15,8 @@ def serialize_doc(doc: dict) -> dict:
     for key, value in doc.items():
         if isinstance(value, ObjectId):
             doc[key] = str(value)
+        elif isinstance(value, list):
+            doc[key] = [str(item) if isinstance(item, ObjectId) else item for item in value]
     return doc
 
 

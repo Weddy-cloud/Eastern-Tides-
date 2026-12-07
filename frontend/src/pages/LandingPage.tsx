@@ -1,4 +1,4 @@
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth } from "@clerk/react";
 import { BookOpen, GraduationCap, MessageSquare, Search } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 

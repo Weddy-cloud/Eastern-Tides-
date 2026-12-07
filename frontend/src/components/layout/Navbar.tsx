@@ -1,4 +1,4 @@
-import { UserButton, useAuth } from "@clerk/clerk-react";
+import { UserButton, useAuth } from "@clerk/react";
 import { BookOpen, GraduationCap, LayoutDashboard, Menu, X } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
