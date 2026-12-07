@@ -1,11 +1,13 @@
-import { BookOpenText, Download, FileText, ListChecks, Search } from "lucide-react";
+import { BookOpenText, Download, FileText, GraduationCap, ListChecks, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { cn, formatDate, formatFileSize } from "../../lib/utils";
 import { MATERIAL_TYPE_LABELS, type Material, type MaterialType } from "../../types/material";
 import { useOpenSource } from "../sources/SourceViewer";
 import Badge from "../ui/Badge";
 import { IconButton } from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
+import { lessonUrl } from "./LessonsOutline";
 import MaterialStatus from "./MaterialStatus";
 
 const FILTERS: { label: string; value: MaterialType | "all" }[] = [
@@ -111,6 +113,16 @@ export default function MaterialsList({
                       </span>
                     </button>
                     <div className="flex shrink-0 items-center">
+                      {m.section_count > 0 && (
+                        <Link
+                          to={lessonUrl(m.course_id, m.id)}
+                          title="Read as a lesson"
+                          aria-label={`Read ${m.title} as a lesson`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-ink/5 hover:text-ink"
+                        >
+                          <GraduationCap className="h-4 w-4" />
+                        </Link>
+                      )}
                       {canStudy && m.status === "ready" && (
                         <>
                           <IconButton label="Study guide" onClick={() => onStudyGuide(m)}>

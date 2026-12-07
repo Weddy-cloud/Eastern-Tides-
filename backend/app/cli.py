@@ -89,7 +89,7 @@ async def cmd_seed(db, args) -> int:
     print(f"Courses already present: {', '.join(report.courses_existing) or 'none'}")
     print(
         f"Materials: {report.materials_created} uploaded, {report.materials_skipped} already present, "
-        f"{report.materials_reindexed} re-indexed"
+        f"{report.materials_reindexed} re-indexed, structured content built for {report.content_built}"
     )
     if report.failed:
         print("Failed:")

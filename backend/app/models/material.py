@@ -23,6 +23,10 @@ class MaterialResponse(BaseModel):
     status: MaterialStatus = "queued"
     is_indexed: bool = False
     index_error: str | None = None
+    # "structured": indexed from lecturer-approved sections; "pdf": indexed from the PDF's pages.
+    content_source: str = "pdf"
+    section_count: int = 0
+    summary: str = ""
     created_at: datetime
     updated_at: datetime
 

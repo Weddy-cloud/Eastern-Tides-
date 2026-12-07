@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { FileUp, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { errorMessage } from "../../api/client";
-import { uploadMaterial } from "../../api/materials";
+import { uploadDraft } from "../../api/content";
 import { cn, formatFileSize } from "../../lib/utils";
 import { MATERIAL_TYPE_LABELS, type MaterialType } from "../../types/material";
 import Button, { IconButton } from "../ui/Button";
@@ -79,7 +79,7 @@ export default function MaterialUploader({ courseId }: { courseId: string }) {
     for (const item of queue) {
       update(item.key, { state: "uploading", progress: 0, error: undefined });
       try {
-        await uploadMaterial(
+        await uploadDraft(
           courseId,
           { file: item.file, title: item.title.trim() || titleFrom(item.file.name), type: item.type, week: item.week ? Number(item.week) : null },
           (pct) => update(item.key, { progress: pct }),
@@ -90,9 +90,12 @@ export default function MaterialUploader({ courseId }: { courseId: string }) {
         update(item.key, { state: "error", error: errorMessage(e) });
       }
     }
-    qc.invalidateQueries({ queryKey: ["materials", courseId] });
-    qc.invalidateQueries({ queryKey: ["course", courseId] });
-    if (ok) toast.success(`${ok} ${ok === 1 ? "file" : "files"} uploaded. Indexing runs in the background.`);
+    qc.invalidateQueries({ queryKey: ["drafts", courseId] });
+    qc.invalidateQueries({ queryKey: ["lecturer-overview"] });
+    if (ok)
+      toast.success(
+        `${ok} ${ok === 1 ? "file" : "files"} uploaded. We're organising the content; review and approve it before students see it.`,
+      );
     setItems((prev) => prev.filter((p) => p.state !== "done"));
   };
 
@@ -123,7 +126,8 @@ export default function MaterialUploader({ courseId }: { courseId: string }) {
         <FileUp className="h-6 w-6 text-muted" strokeWidth={1.5} />
         <p className="mt-2 text-sm font-medium">Drop PDFs here or click to choose</p>
         <p className="mt-1 text-xs text-muted">
-          Up to {MAX_MB} MB each. Text-based PDFs work best; scanned pages can't be searched.
+          Up to {MAX_MB} MB each. Text-based PDFs work best; scanned pages can't be read. You'll review the
+          extracted content before anything is published.
         </p>
         <input
           ref={inputRef}
@@ -197,7 +201,7 @@ export default function MaterialUploader({ courseId }: { courseId: string }) {
               Clear
             </Button>
             <Button size="sm" onClick={uploadAll} loading={busy}>
-              Upload {items.length} {items.length === 1 ? "file" : "files"}
+              Upload {items.length} for review
             </Button>
           </div>
         </div>

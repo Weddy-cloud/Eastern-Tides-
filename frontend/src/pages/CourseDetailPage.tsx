@@ -1,8 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, FileSearch, HelpCircle, ListChecks, Megaphone, MessagesSquare, Settings2 } from "lucide-react";
+import {
+  BookOpen,
+  BookOpenText,
+  FileSearch,
+  HelpCircle,
+  ListChecks,
+  Megaphone,
+  MessageSquarePlus,
+  MessagesSquare,
+  Settings2,
+  Users,
+} from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { getAnnouncements } from "../api/community";
+import { getCourseOutline } from "../api/content";
 import { enrollCourse, getCourse, unenrollCourse } from "../api/courses";
 import { errorMessage } from "../api/client";
 import { getMaterials } from "../api/materials";
@@ -10,6 +22,8 @@ import ChatPanel from "../components/chat/ChatPanel";
 import AnnouncementList from "../components/course/AnnouncementList";
 import AssignmentHelper from "../components/course/AssignmentHelper";
 import FaqList from "../components/course/FaqList";
+import LessonsOutline from "../components/course/LessonsOutline";
+import QuestionList from "../components/community/QuestionList";
 import MaterialsList from "../components/course/MaterialsList";
 import QuizBuilderDialog from "../components/course/QuizBuilderDialog";
 import StudyGuideDialog from "../components/course/StudyGuideDialog";
@@ -26,7 +40,7 @@ import { pluralize } from "../lib/utils";
 import type { Material } from "../types/material";
 import NotFoundPage from "./NotFoundPage";
 
-type Tab = "materials" | "ask" | "assignment" | "faq" | "announcements";
+type Tab = "lessons" | "materials" | "ask" | "assignment" | "discussions" | "faq" | "announcements";
 
 export default function CourseDetailPage() {
   const { courseId = "" } = useParams();
@@ -45,6 +59,8 @@ export default function CourseDetailPage() {
     refetchInterval: (q) => (q.state.data?.some((m) => m.status === "queued" || m.status === "processing") ? 5000 : false),
   });
   const announcementsQ = useQuery({ queryKey: ["announcements", courseId], queryFn: () => getAnnouncements(courseId) });
+  const outlineQ = useQuery({ queryKey: ["course-outline", courseId], queryFn: () => getCourseOutline(courseId) });
+  const lessonCount = outlineQ.data?.length ?? 0;
 
   const course = courseQ.data;
   const materials = materialsQ.data ?? [];
@@ -52,13 +68,16 @@ export default function CourseDetailPage() {
   const hasReady = materials.some((m) => m.status === "ready");
 
   const tabs: TabDef<Tab>[] = [
+    { id: "lessons", label: "Lessons", count: lessonCount, icon: <BookOpenText className="h-3.5 w-3.5" /> },
     { id: "materials", label: "Materials", count: materials.length, icon: <BookOpen className="h-3.5 w-3.5" /> },
-    { id: "ask", label: "Ask", icon: <MessagesSquare className="h-3.5 w-3.5" /> },
+    { id: "ask", label: "Ask the assistant", icon: <MessagesSquare className="h-3.5 w-3.5" /> },
     { id: "assignment", label: "Assignment help", icon: <FileSearch className="h-3.5 w-3.5" /> },
+    { id: "discussions", label: "Discussions", icon: <Users className="h-3.5 w-3.5" /> },
     { id: "faq", label: "FAQ", icon: <HelpCircle className="h-3.5 w-3.5" /> },
     { id: "announcements", label: "Announcements", count: announcementsQ.data?.length, icon: <Megaphone className="h-3.5 w-3.5" /> },
   ];
-  const [tab, setTab] = useTabParam(tabs, "materials");
+  // Courses with approved lessons open on them; others open on the PDFs.
+  const [tab, setTab] = useTabParam(tabs, outlineQ.isLoading || lessonCount > 0 ? "lessons" : "materials");
 
   const enrollment = useMutation({
     mutationFn: (enroll: boolean) => (enroll ? enrollCourse(courseId) : unenrollCourse(courseId)),
@@ -152,6 +171,7 @@ export default function CourseDetailPage() {
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} className="mb-8" />
 
+      {tab === "lessons" && <LessonsOutline courseId={course.id} />}
       {tab === "materials" &&
         (materialsQ.isLoading ? (
           <PageSpinner />
@@ -168,6 +188,17 @@ export default function CourseDetailPage() {
         ))}
       {tab === "ask" && gate(<ChatPanel course={course} materials={materials} />)}
       {tab === "assignment" && gate(<AssignmentHelper courseId={course.id} />)}
+      {tab === "discussions" && (
+        <div>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">Questions about {course.code} from classmates, answered by peers and lecturers.</p>
+            <ButtonLink to={`/community/ask?course=${course.id}`} size="sm">
+              <MessageSquarePlus className="h-3.5 w-3.5" /> Ask a question
+            </ButtonLink>
+          </div>
+          <QuestionList courseId={course.id} />
+        </div>
+      )}
       {tab === "faq" && <FaqList courseId={course.id} />}
       {tab === "announcements" && (
         <div className="max-w-3xl">

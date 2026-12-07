@@ -1,5 +1,6 @@
 """Idempotent course seeding through the real upload → index pipeline."""
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,7 +12,9 @@ from pymongo.errors import DuplicateKeyError
 from app.seed.catalog import SeedCourse, SeedMaterial
 from app.seed.pdf import render_markdown_pdf
 from app.services import cloudinary_service, ingestion_service
+from app.services.content_service import replace_sections, sections_from_markdown
 from app.services.notification_service import audit
+from app.services.pdf_service import PdfError, extract_pages
 from app.utils.helpers import utcnow
 
 
@@ -22,6 +25,7 @@ class SeedReport:
     materials_created: int = 0
     materials_skipped: int = 0
     materials_reindexed: int = 0
+    content_built: int = 0
     failed: list[str] = field(default_factory=list)
 
 
@@ -47,6 +51,35 @@ def write_pdfs(courses: list[SeedCourse], out_dir: Path) -> list[Path]:
             path.write_bytes(render_material(course, material))
             paths.append(path)
     return paths
+
+
+async def _ensure_content(
+    db: AsyncIOMotorDatabase,
+    course: SeedCourse,
+    material: SeedMaterial,
+    doc: dict,
+    pdf: bytes,
+    report: SeedReport,
+    log,
+) -> None:
+    """Store the material's structured sections (built from its Markdown, no LLM call) if missing.
+
+    Seeds keep `content_source: pdf`, so the assistant still cites exact PDF pages; the sections
+    are what students read in the course's Lessons view.
+    """
+    if doc.get("section_count"):
+        return
+    try:
+        pages, _ = await asyncio.to_thread(extract_pages, pdf)
+    except PdfError:
+        pages = []  # sections are still built, just without page numbers
+    content = sections_from_markdown(course.markdown(material), pages, material.description)
+    if not content["sections"]:
+        return
+    count = await replace_sections(db, doc, content)
+    await db.materials.update_one({"_id": doc["_id"]}, {"$set": {"content_source": doc.get("content_source") or "pdf"}})
+    report.content_built += 1
+    log(f"    content: {count} sections")
 
 
 async def _ensure_course(db: AsyncIOMotorDatabase, course: SeedCourse, owner: dict, report: SeedReport) -> dict:
@@ -105,6 +138,8 @@ async def seed_courses(
             key = course.seed_key(material)
             existing = await db.materials.find_one({"course_id": course_id, "seed_key": key})
             if existing:
+                if not existing.get("section_count"):
+                    await _ensure_content(db, course, material, existing, render_material(course, material), report, log)
                 if existing.get("status") == "failed" and index:
                     log(f"  re-indexing  {material.title}")
                     # Index from the rendered PDF rather than downloading it back from storage.
@@ -121,31 +156,32 @@ async def seed_courses(
             oid = ObjectId()
             cloud = await cloudinary_service.upload_file(pdf, str(oid), str(course_id))
             now = utcnow()
-            await db.materials.insert_one(
-                {
-                    "_id": oid,
-                    "course_id": course_id,
-                    "title": material.title,
-                    "type": material.type,
-                    "week": material.week,
-                    "description": material.description,
-                    "file_url": cloud["secure_url"],
-                    "cloudinary_public_id": cloud["public_id"],
-                    "file_name": _file_name(material),
-                    "file_size": cloud["bytes"],
-                    "page_count": 0,
-                    "chunk_count": 0,
-                    "uploaded_by": owner["_id"],
-                    "status": "queued",
-                    "is_indexed": False,
-                    "index_error": None,
-                    "seed_key": key,
-                    # Seeding is not news: don't notify enrolled students.
-                    "notified": True,
-                    "created_at": now,
-                    "updated_at": now,
-                }
-            )
+            doc = {
+                "_id": oid,
+                "course_id": course_id,
+                "title": material.title,
+                "type": material.type,
+                "week": material.week,
+                "description": material.description,
+                "file_url": cloud["secure_url"],
+                "cloudinary_public_id": cloud["public_id"],
+                "file_name": _file_name(material),
+                "file_size": cloud["bytes"],
+                "page_count": 0,
+                "chunk_count": 0,
+                "uploaded_by": owner["_id"],
+                "status": "queued",
+                "is_indexed": False,
+                "index_error": None,
+                "seed_key": key,
+                # Seeding is not news: don't notify enrolled students.
+                "notified": True,
+                "content_source": "pdf",
+                "created_at": now,
+                "updated_at": now,
+            }
+            await db.materials.insert_one(doc)
+            await _ensure_content(db, course, material, doc, pdf, report, log)
             await db.courses.update_one({"_id": course_id}, {"$inc": {"material_count": 1}, "$set": {"updated_at": now}})
             report.materials_created += 1
             if index:

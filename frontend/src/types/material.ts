@@ -17,6 +17,10 @@ export interface Material {
   status: MaterialStatus;
   is_indexed: boolean;
   index_error: string | null;
+  /** "structured": the assistant uses lecturer-approved sections; "pdf": the PDF's pages. */
+  content_source: "structured" | "pdf";
+  section_count: number;
+  summary: string;
   created_at: string;
   updated_at: string;
 }

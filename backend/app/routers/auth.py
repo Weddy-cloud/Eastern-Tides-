@@ -47,12 +47,16 @@ async def export_my_data(
     chats = await db.chat_messages.find({"user_id": uid}, {"citations": 0}).to_list(length=10_000)
     quizzes = await db.quizzes.find({"user_id": uid}).to_list(length=2_000)
     searches = await db.assignment_searches.find({"user_id": uid}).to_list(length=5_000)
+    questions = await db.questions.find({"author_id": uid}).to_list(length=5_000)
+    answers = await db.answers.find({"author_id": uid}).to_list(length=5_000)
     return {
         "exported_at": utcnow(),
         "profile": serialize_doc(user),
         "chat_messages": serialize_docs(chats),
         "quizzes": serialize_docs(quizzes),
         "assignment_searches": serialize_docs(searches),
+        "community_questions": serialize_docs(questions),
+        "community_answers": serialize_docs(answers),
     }
 
 
@@ -64,6 +68,9 @@ async def delete_user_data(db: AsyncIOMotorDatabase, user: dict) -> None:
     await db.quizzes.delete_many({"user_id": uid})
     await db.assignment_searches.delete_many({"user_id": uid})
     await db.notifications.delete_many({"user_id": uid})
+    # Community posts stay (others' answers depend on them) and show as "Deleted user".
+    await db.votes.delete_many({"user_id": uid})
+    await db.question_views.delete_many({"user_id": uid})
     await db.users.delete_one({"_id": uid})
 
 

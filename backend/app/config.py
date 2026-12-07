@@ -63,6 +63,13 @@ class Settings(BaseSettings):
     rate_limit_chat_per_minute: int = 15
     rate_limit_study_per_minute: int = 5
     rate_limit_upload_per_hour: int = 60
+    rate_limit_community_per_hour: int = 30
+
+    # Upload review: extracted PDF text is sent to the LLM in batches of about this many
+    # characters to be organised into sections the lecturer approves before indexing.
+    content_batch_chars: int = 9000
+    content_max_tokens: int = 7000
+    content_concurrency: int = 2
 
     @field_validator("app_env")
     @classmethod

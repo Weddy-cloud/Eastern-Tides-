@@ -32,7 +32,7 @@ async def overview(
     ids = [c["_id"] for c in courses]
     week_ago = utcnow() - timedelta(days=7)
 
-    material_rows, review_rows, question_rows, failed = await asyncio.gather(
+    material_rows, review_rows, question_rows, failed, draft_rows, discussion_rows = await asyncio.gather(
         _count_by_course(
             db,
             "materials",
@@ -71,7 +71,27 @@ async def overview(
         )
         .sort("updated_at", -1)
         .to_list(length=20),
+        _count_by_course(
+            db,
+            "material_drafts",
+            [
+                {"$match": {"course_id": {"$in": ids}, "status": {"$in": ["review", "processing", "failed"]}}},
+                {"$group": {"_id": {"course": "$course_id", "status": "$status"}, "n": {"$sum": 1}}},
+            ],
+        ),
+        _count_by_course(
+            db,
+            "questions",
+            [
+                {"$match": {"course_id": {"$in": ids}, "answer_count": 0, "is_closed": {"$ne": True}}},
+                {"$group": {"_id": "$course_id", "n": {"$sum": 1}}},
+            ],
+        ),
     )
+    drafts: dict = {}
+    for row in draft_rows:
+        drafts.setdefault(row["_id"]["course"], {})[row["_id"]["status"]] = row["n"]
+    discussions = {r["_id"]: r["n"] for r in discussion_rows}
 
     statuses: dict = {}
     for row in material_rows:
@@ -96,6 +116,9 @@ async def overview(
                 "open_reviews": reviews.get(c["_id"], 0),
                 "questions_7d": q.get("asked", 0),
                 "unanswered_7d": q.get("unanswered", 0),
+                "drafts_to_review": drafts.get(c["_id"], {}).get("review", 0),
+                "drafts_processing": drafts.get(c["_id"], {}).get("processing", 0),
+                "unanswered_discussions": discussions.get(c["_id"], 0),
             }
         )
 
@@ -109,6 +132,8 @@ async def overview(
             "open_reviews": sum(i["open_reviews"] for i in active),
             "questions_7d": sum(i["questions_7d"] for i in active),
             "unanswered_7d": sum(i["unanswered_7d"] for i in active),
+            "drafts_to_review": sum(i["drafts_to_review"] for i in active),
+            "unanswered_discussions": sum(i["unanswered_discussions"] for i in active),
         },
         "courses": items,
         "failed_materials": [

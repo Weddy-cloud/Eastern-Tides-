@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { BookOpenCheck, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { errorMessage } from "../../api/client";
 import { deleteMaterial, getMaterials, reindexMaterial, updateMaterial } from "../../api/materials";
 import { formatDate, formatFileSize } from "../../lib/utils";
@@ -13,6 +14,7 @@ import { Dialog, useConfirm } from "../ui/Dialog";
 import { Field, Input, Select, Textarea } from "../ui/Field";
 import { SkeletonRows } from "../ui/Skeleton";
 import { useToast } from "../ui/Toast";
+import DraftsPanel from "./DraftsPanel";
 import MaterialUploader from "./MaterialUploader";
 
 function EditMaterialDialog({ material, onClose }: { material: Material | null; onClose: () => void }) {
@@ -143,9 +145,11 @@ export default function MaterialsManager({ courseId }: { courseId: string }) {
     <div className="space-y-8">
       <MaterialUploader courseId={courseId} />
 
+      <DraftsPanel courseId={courseId} />
+
       <section>
         <div className="mb-3 flex items-baseline justify-between">
-          <h3 className="font-sans text-sm font-semibold">Uploaded ({materials?.length ?? 0})</h3>
+          <h3 className="font-sans text-sm font-semibold">Published ({materials?.length ?? 0})</h3>
           {failed > 0 && <span className="text-xs text-bad">{failed} need attention</span>}
         </div>
         {isLoading ? (
@@ -162,6 +166,7 @@ export default function MaterialsManager({ courseId }: { courseId: string }) {
                     <Badge>{MATERIAL_TYPE_LABELS[m.type]}</Badge>
                     {m.week != null && <span>Week {m.week}</span>}
                     {m.page_count > 0 && <span>{m.page_count} pp</span>}
+                    {m.section_count > 0 && <span>{m.section_count} sections</span>}
                     {m.chunk_count > 0 && <span>{m.chunk_count} passages</span>}
                     <span>{formatFileSize(m.file_size)}</span>
                     <span>{formatDate(m.created_at)}</span>
@@ -170,6 +175,16 @@ export default function MaterialsManager({ courseId }: { courseId: string }) {
                   {m.status === "failed" && m.index_error && <span className="mt-1 block text-xs text-bad">{m.index_error}</span>}
                 </button>
                 <div className="flex shrink-0">
+                  {m.section_count > 0 && (
+                    <Link
+                      to={`/lecturer/courses/${courseId}/materials/${m.id}/content`}
+                      title="Edit content"
+                      aria-label="Edit content"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                    >
+                      <BookOpenCheck className="h-4 w-4" />
+                    </Link>
+                  )}
                   {(m.status === "failed" || m.status === "ready") && (
                     <IconButton label="Re-index" onClick={() => reindex.mutate(m.id)}>
                       <RefreshCw className="h-4 w-4" />

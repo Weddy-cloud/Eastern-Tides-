@@ -1,7 +1,7 @@
 import logging
 
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
-from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo import ASCENDING, DESCENDING, TEXT, IndexModel
 
 from app.config import settings
 
@@ -70,6 +70,34 @@ INDEXES: dict[str, list[IndexModel]] = {
     "quizzes": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)])],
     "material_summaries": [IndexModel([("material_id", ASCENDING)], unique=True)],
     "audit_logs": [IndexModel([("created_at", DESCENDING)])],
+    "material_drafts": [
+        IndexModel([("course_id", ASCENDING), ("created_at", DESCENDING)]),
+        IndexModel([("status", ASCENDING)]),
+    ],
+    "material_sections": [
+        IndexModel([("material_id", ASCENDING), ("order", ASCENDING)]),
+        IndexModel([("course_id", ASCENDING)]),
+    ],
+    "questions": [
+        IndexModel([("last_activity_at", DESCENDING)]),
+        IndexModel([("created_at", DESCENDING)]),
+        IndexModel([("score", DESCENDING), ("created_at", DESCENDING)]),
+        IndexModel([("course_id", ASCENDING), ("last_activity_at", DESCENDING)]),
+        IndexModel([("answer_count", ASCENDING), ("created_at", DESCENDING)]),
+        IndexModel([("author_id", ASCENDING), ("created_at", DESCENDING)]),
+        IndexModel([("tags", ASCENDING)]),
+        IndexModel(
+            [("title", TEXT), ("body", TEXT), ("tags", TEXT)],
+            weights={"title": 10, "tags": 5, "body": 1},
+            name="questions_text",
+        ),
+    ],
+    "answers": [
+        IndexModel([("question_id", ASCENDING), ("is_accepted", DESCENDING), ("score", DESCENDING)]),
+        IndexModel([("author_id", ASCENDING)]),
+    ],
+    "votes": [IndexModel([("user_id", ASCENDING), ("target_type", ASCENDING), ("target_id", ASCENDING)], unique=True)],
+    "question_views": [IndexModel([("question_id", ASCENDING), ("user_id", ASCENDING)], unique=True)],
 }
 
 
@@ -83,6 +111,7 @@ async def run_migrations(db: AsyncIOMotorDatabase) -> None:
         {"needs_review": {"$exists": False}, "$or": [{"no_results": True}, {"feedback": -1}]},
         {"$set": {"needs_review": True}},
     )
+    await db.materials.update_many({"content_source": {"$exists": False}}, {"$set": {"content_source": "pdf"}})
 
 
 async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:

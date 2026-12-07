@@ -62,3 +62,4 @@ def rate_limit(bucket: str, limit: int, window_seconds: int = 60):
 chat_limit = rate_limit("chat", settings.rate_limit_chat_per_minute)
 study_limit = rate_limit("study", settings.rate_limit_study_per_minute)
 upload_limit = rate_limit("upload", settings.rate_limit_upload_per_hour, 3600)
+community_limit = rate_limit("community", settings.rate_limit_community_per_hour, 3600)

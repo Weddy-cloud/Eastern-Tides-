@@ -3,6 +3,7 @@ import json
 import pytest
 
 from app.routers import community as community_router
+from app.routers import content as content_router
 from app.routers import materials as materials_router
 from app.services import rag_service
 
@@ -41,7 +42,7 @@ def fake_ai(monkeypatch):
 
 @pytest.fixture
 def fake_storage(monkeypatch):
-    calls = {"ingested": [], "deleted": []}
+    calls = {"ingested": [], "deleted": [], "processed": []}
 
     async def upload_file(data, public_id, course_id):
         return {"secure_url": f"https://files/{public_id}.pdf", "public_id": f"et/{public_id}", "bytes": len(data)}
@@ -55,7 +56,11 @@ def fake_storage(monkeypatch):
     async def remove_index(db, material):
         return None
 
-    monkeypatch.setattr(materials_router, "upload_file", upload_file)
+    async def process(draft_id, db, pdf_bytes=None):
+        calls["processed"].append(draft_id)
+
+    monkeypatch.setattr(content_router, "upload_file", upload_file)
+    monkeypatch.setattr(content_router, "process_draft", process)
     monkeypatch.setattr(materials_router, "delete_file", delete_file)
     monkeypatch.setattr(materials_router, "ingest_material", ingest)
     monkeypatch.setattr(materials_router, "remove_material_index", remove_index)
@@ -185,7 +190,8 @@ def test_enrolled_filter(client, make_course):
 
 def test_upload_rules(client, make_course, fake_storage):
     course = make_course()
-    url = f"/api/v1/courses/{course['id']}/materials"
+    # Uploads become drafts for review; see test_community_content.py for approval.
+    url = f"/api/v1/courses/{course['id']}/drafts"
     form = {"title": "Lecture 1", "type": "notes"}
 
     resp = client.post(url, data=form, files={"file": ("a.pdf", PDF, "application/pdf")}, headers=auth("lecturer2-token"))
@@ -197,8 +203,8 @@ def test_upload_rules(client, make_course, fake_storage):
     resp = client.post(url, data=form, files={"file": ("../a.pdf", PDF, "application/pdf")}, headers=auth("lecturer-token"))
     assert resp.status_code == 201, resp.text
     body = resp.json()
-    assert body["status"] == "queued" and body["file_name"] == "a.pdf"
-    assert fake_storage["ingested"] == [body["id"]]
+    assert body["status"] == "processing" and body["file_name"] == "a.pdf"
+    assert fake_storage["processed"] == [body["id"]] and fake_storage["ingested"] == []
 
 
 def test_delete_material_requires_ownership(client, make_course, fake_storage, db):

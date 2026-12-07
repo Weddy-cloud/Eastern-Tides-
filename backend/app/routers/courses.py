@@ -167,6 +167,9 @@ async def delete_course(
     oid = course["_id"]
 
     public_ids = [m.get("cloudinary_public_id") async for m in db.materials.find({"course_id": oid}, {"cloudinary_public_id": 1})]
+    public_ids += [
+        d.get("cloudinary_public_id") async for d in db.material_drafts.find({"course_id": oid}, {"cloudinary_public_id": 1})
+    ]
     await asyncio.gather(*(delete_file(pid) for pid in public_ids if pid))
     await delete_namespace(str(oid))
 
@@ -180,8 +183,12 @@ async def delete_course(
         "assignment_searches",
         "notifications",
         "material_summaries",
+        "material_sections",
+        "material_drafts",
     ):
         await db[collection].delete_many({"course_id": oid})
+    # Community discussions outlive the course; they just lose the course link.
+    await db.questions.update_many({"course_id": oid}, {"$set": {"course_id": None}})
     await db.users.update_many({"enrolled_courses": oid}, {"$pull": {"enrolled_courses": oid}})
     await db.courses.delete_one({"_id": oid})
     await audit(db, user, "course.delete", "course", oid, {"code": course.get("code")})

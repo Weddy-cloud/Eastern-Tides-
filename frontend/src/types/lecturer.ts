@@ -9,6 +9,9 @@ export interface LecturerCourseSummary {
   open_reviews: number;
   questions_7d: number;
   unanswered_7d: number;
+  drafts_to_review: number;
+  drafts_processing: number;
+  unanswered_discussions: number;
 }
 
 export interface LecturerOverview {
@@ -20,6 +23,8 @@ export interface LecturerOverview {
     open_reviews: number;
     questions_7d: number;
     unanswered_7d: number;
+    drafts_to_review: number;
+    unanswered_discussions: number;
   };
   courses: LecturerCourseSummary[];
   failed_materials: { id: string; title: string; course_id: string; course_code: string; error: string }[];

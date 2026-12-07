@@ -18,6 +18,21 @@ const LecturerOverviewPage = lazy(() => import("./pages/lecturer/LecturerOvervie
 const LecturerCoursesPage = lazy(() => import("./pages/lecturer/LecturerCoursesPage"));
 const ManageCoursePage = lazy(() => import("./pages/lecturer/ManageCoursePage"));
 const AdminPage = lazy(() => import("./pages/admin/AdminPage"));
+const LessonReaderPage = lazy(() => import("./pages/LessonReaderPage"));
+const DraftReviewPage = lazy(() => import("./pages/lecturer/DraftReviewPage"));
+const EditContentPage = lazy(() => import("./pages/lecturer/EditContentPage"));
+const CommunityPage = lazy(() => import("./pages/community/CommunityPage"));
+const QuestionPage = lazy(() => import("./pages/community/QuestionPage"));
+const AskQuestionPage = lazy(() => import("./pages/community/AskQuestionPage"));
+
+/** The community lives at /community, and at /lecturer/community inside the lecturer portal. */
+function communityRoutes(base: string) {
+  return [
+    <Route key={base} path={base} element={<CommunityPage />} />,
+    <Route key={`${base}/ask`} path={`${base}/ask`} element={<AskQuestionPage />} />,
+    <Route key={`${base}/q`} path={`${base}/questions/:questionId`} element={<QuestionPage />} />,
+  ];
+}
 
 /** Redirects old URLs (from bookmarks and stored notifications), keeping the query string. */
 function LegacyRedirect({ to, tab }: { to: (id: string) => string; tab?: string }) {
@@ -45,6 +60,8 @@ export default function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/courses/:courseId" element={<CourseDetailPage />} />
+            <Route path="/courses/:courseId/lessons/:materialId" element={<LessonReaderPage />} />
+            {communityRoutes("/community")}
             <Route path="/courses/:courseId/ask" element={<LegacyRedirect to={(id) => `/courses/${id}`} tab="assignment" />} />
             <Route path="/quizzes/:quizId" element={<QuizPage />} />
             <Route path="/profile" element={<ProfilePage />} />
@@ -60,6 +77,9 @@ export default function App() {
               <Route path="/lecturer" element={<LecturerOverviewPage />} />
               <Route path="/lecturer/courses" element={<LecturerCoursesPage />} />
               <Route path="/lecturer/courses/:courseId" element={<ManageCoursePage />} />
+              <Route path="/lecturer/courses/:courseId/drafts/:draftId" element={<DraftReviewPage />} />
+              <Route path="/lecturer/courses/:courseId/materials/:materialId/content" element={<EditContentPage />} />
+              {communityRoutes("/lecturer/community")}
             </Route>
 
             <Route path="/teach" element={<Navigate to="/lecturer/courses" replace />} />

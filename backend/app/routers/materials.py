@@ -1,25 +1,19 @@
 import logging
 
-from bson import ObjectId
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo import ReturnDocument
 
-from app.config import settings
-from app.core.rate_limit import upload_limit
 from app.dependencies import ensure_can_manage, get_course_or_404, get_current_user, get_db
 from app.models.material import MaterialResponse, MaterialUpdate
-from app.services.cloudinary_service import delete_file, upload_file
+from app.services.cloudinary_service import delete_file
 from app.services.ingestion_service import ingest_material, remove_material_index
 from app.services.notification_service import audit
-from app.services.pdf_service import looks_like_pdf
-from app.utils.helpers import sanitize_filename, serialize_doc, to_object_id, utcnow
+from app.utils.helpers import serialize_doc, to_object_id, utcnow
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["materials"])
-
-VALID_TYPES = ("slides", "past_question", "notes", "other")
 
 
 def _material_response(doc: dict) -> dict:
@@ -48,68 +42,6 @@ async def list_materials(
         query["type"] = type
     materials = await db.materials.find(query).sort([("week", 1), ("created_at", -1)]).to_list(length=500)
     return [_material_response(m) for m in materials]
-
-
-@router.post(
-    "/api/v1/courses/{course_id}/materials",
-    response_model=MaterialResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def upload_material(
-    course_id: str,
-    background_tasks: BackgroundTasks,
-    title: str = Form(..., min_length=1, max_length=200),
-    type: str = Form(...),
-    week: int | None = Form(None, ge=0, le=52),
-    description: str = Form("", max_length=1000),
-    file: UploadFile = File(...),
-    db: AsyncIOMotorDatabase = Depends(get_db),
-    user: dict = Depends(upload_limit),
-):
-    course = await get_course_or_404(db, course_id)
-    ensure_can_manage(user, course)
-
-    if type not in VALID_TYPES:
-        raise HTTPException(status_code=400, detail="Invalid material type")
-
-    file_bytes = await file.read(settings.max_upload_bytes + 1)
-    if len(file_bytes) > settings.max_upload_bytes:
-        raise HTTPException(status_code=413, detail=f"File is larger than {settings.max_upload_mb} MB")
-    if not file_bytes:
-        raise HTTPException(status_code=400, detail="The file is empty")
-    if not looks_like_pdf(file_bytes):
-        raise HTTPException(status_code=415, detail="Only PDF files are supported")
-
-    material_oid = ObjectId()
-    file_name = sanitize_filename(file.filename or "material.pdf")
-    cloud = await upload_file(file_bytes, str(material_oid), course_id)
-
-    now = utcnow()
-    doc = {
-        "_id": material_oid,
-        "course_id": course["_id"],
-        "title": title.strip(),
-        "type": type,
-        "week": week,
-        "description": description.strip(),
-        "file_url": cloud["secure_url"],
-        "cloudinary_public_id": cloud["public_id"],
-        "file_name": file_name,
-        "file_size": cloud["bytes"],
-        "page_count": 0,
-        "chunk_count": 0,
-        "uploaded_by": user["_id"],
-        "status": "queued",
-        "is_indexed": False,
-        "index_error": None,
-        "created_at": now,
-        "updated_at": now,
-    }
-    await db.materials.insert_one(doc)
-    await db.courses.update_one({"_id": course["_id"]}, {"$inc": {"material_count": 1}, "$set": {"updated_at": now}})
-    background_tasks.add_task(ingest_material, str(material_oid), db, file_bytes)
-    await audit(db, user, "material.upload", "material", material_oid, {"course_id": course_id, "title": title})
-    return _material_response(doc)
 
 
 @router.get("/api/v1/materials/{material_id}", response_model=MaterialResponse)
@@ -174,6 +106,7 @@ async def delete_material_endpoint(
 
     await remove_material_index(db, material)
     await delete_file(material.get("cloudinary_public_id", ""))
+    await db.material_sections.delete_many({"material_id": material["_id"]})
     await db.materials.delete_one({"_id": material["_id"]})
     await db.courses.update_one({"_id": material["course_id"], "material_count": {"$gt": 0}}, {"$inc": {"material_count": -1}})
     await audit(db, user, "material.delete", "material", material["_id"], {"title": material.get("title")})

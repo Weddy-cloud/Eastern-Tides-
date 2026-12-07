@@ -64,5 +64,32 @@ def sanitize_filename(name: str, default: str = "material.pdf") -> str:
     return name[:150] or default
 
 
+_TAG_UNSAFE = re.compile(r"[^a-z0-9+#.\-]+")
+
+
+def normalize_tags(tags, limit: int = 5) -> list[str]:
+    """Lower-case, hyphenated, de-duplicated tags such as `c#`, `ef-core` or `week-3`."""
+    if isinstance(tags, str):
+        tags = tags.split(",")
+    out: list[str] = []
+    for raw in tags or []:
+        tag = _TAG_UNSAFE.sub("-", str(raw).strip().lower()).strip("-.")[:24]
+        if tag and tag not in out:
+            out.append(tag)
+    return out[:limit]
+
+
+def excerpt(markdown: str, length: int = 220) -> str:
+    """Plain-text preview of Markdown for list views."""
+    text = re.sub(r"```.*?```", " ", markdown, flags=re.S)
+    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"(?m)^\s*(?:[-+*]|\d+\.)\s+", "", text)
+    text = re.sub(r"[*_`~]+", "", text)
+    text = re.sub(r"[#>|]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text if len(text) <= length else text[: length - 1].rsplit(" ", 1)[0] + "…"
+
+
 def normalize_question(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", text.lower())).strip()

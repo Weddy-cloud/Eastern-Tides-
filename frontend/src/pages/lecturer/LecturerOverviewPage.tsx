@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Inbox, Loader2, Plus, Upload } from "lucide-react";
+import { AlertTriangle, FileCheck2, Inbox, Loader2, Plus, Upload, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getLecturerOverview } from "../../api/lecturer";
 import Badge, { CourseCode } from "../../components/ui/Badge";
@@ -38,6 +38,12 @@ function CourseLine({ c }: { c: LecturerCourseSummary }) {
             </Badge>
           )}
           {c.materials.failed > 0 && <Badge tone="bad">{c.materials.failed} failed</Badge>}
+          {c.drafts_to_review > 0 && <Badge tone="sun">{c.drafts_to_review} to approve</Badge>}
+          {c.drafts_processing > 0 && (
+            <Badge tone="tide">
+              <Loader2 className="h-3 w-3 animate-spin" /> {c.drafts_processing} preparing
+            </Badge>
+          )}
           {c.is_archived && <Badge>Archived</Badge>}
           {!c.is_owner && <Badge>Co-lecturer</Badge>}
         </p>
@@ -60,12 +66,17 @@ export default function LecturerOverviewPage() {
     queryKey: ["lecturer-overview"],
     queryFn: getLecturerOverview,
     // Keep indexing progress live without the lecturer refreshing.
-    refetchInterval: (q) => (q.state.data?.totals.indexing ? 5_000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.totals.indexing || q.state.data?.courses.some((c) => c.drafts_processing) ? 5_000 : false,
   });
 
   const totals = data?.totals;
-  const reviewCourses = data?.courses.filter((c) => c.open_reviews > 0 && !c.is_archived) ?? [];
-  const attention = (data?.failed_materials.length ?? 0) + reviewCourses.length;
+  const active = data?.courses.filter((c) => !c.is_archived) ?? [];
+  const reviewCourses = active.filter((c) => c.open_reviews > 0);
+  const draftCourses = active.filter((c) => c.drafts_to_review > 0);
+  const discussionCourses = active.filter((c) => c.unanswered_discussions > 0);
+  const attention =
+    (data?.failed_materials.length ?? 0) + reviewCourses.length + draftCourses.length + discussionCourses.length;
 
   return (
     <div>
@@ -111,6 +122,18 @@ export default function LecturerOverviewPage() {
               </p>
             ) : (
               <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
+                {draftCourses.map((c) => (
+                  <li key={`drafts-${c.id}`}>
+                    <Link to={manage(c.id, "materials")} className="flex items-start gap-3 px-4 py-3 hover:bg-paper/70">
+                      <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-sun" />
+                      <span className="min-w-0 flex-1 text-sm">
+                        <span className="font-mono text-xs text-tide">{c.code}</span>{" "}
+                        {pluralize(c.drafts_to_review, "upload")} ready for your review before students see {c.drafts_to_review === 1 ? "it" : "them"}
+                      </span>
+                      <span className="text-xs text-tide">Review</span>
+                    </Link>
+                  </li>
+                ))}
                 {data.failed_materials.map((m) => (
                   <li key={m.id}>
                     <Link to={manage(m.course_id, "materials")} className="flex items-start gap-3 px-4 py-3 hover:bg-paper/70">
@@ -134,6 +157,18 @@ export default function LecturerOverviewPage() {
                         {pluralize(c.open_reviews, "question")} the assistant couldn't answer well
                       </span>
                       <span className="text-xs text-tide">Answer</span>
+                    </Link>
+                  </li>
+                ))}
+                {discussionCourses.map((c) => (
+                  <li key={`disc-${c.id}`}>
+                    <Link to={manage(c.id, "discussions")} className="flex items-start gap-3 px-4 py-3 hover:bg-paper/70">
+                      <Users className="mt-0.5 h-4 w-4 shrink-0 text-tide" />
+                      <span className="min-w-0 flex-1 text-sm">
+                        <span className="font-mono text-xs text-tide">{c.code}</span>{" "}
+                        {pluralize(c.unanswered_discussions, "community question")} without an answer
+                      </span>
+                      <span className="text-xs text-tide">Reply</span>
                     </Link>
                   </li>
                 ))}

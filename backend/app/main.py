@@ -10,7 +10,21 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.database import close_db, connect_db, ensure_indexes, get_database, run_migrations
-from app.routers import admin, assignments, auth, chat, community, courses, health, lecturer, materials, study
+from app.routers import (
+    admin,
+    assignments,
+    auth,
+    chat,
+    community,
+    content,
+    courses,
+    discussions,
+    health,
+    lecturer,
+    materials,
+    study,
+)
+from app.services.content_service import resume_pending_drafts
 from app.services.ingestion_service import resume_pending_ingestions
 
 configure_logging(settings.log_level, settings.log_json)
@@ -25,9 +39,10 @@ async def lifespan(app: FastAPI):
     db = get_database()
     await ensure_indexes(db)
     await run_migrations(db)
-    task = asyncio.create_task(resume_pending_ingestions(db))
-    _background.add(task)
-    task.add_done_callback(_background.discard)
+    for job in (resume_pending_ingestions(db), resume_pending_drafts(db)):
+        task = asyncio.create_task(job)
+        _background.add(task)
+        task.add_done_callback(_background.discard)
     logger.info("Eastern Tides API started (env=%s)", settings.app_env)
     yield
     for t in _background:
@@ -58,5 +73,5 @@ app.add_middleware(
 )
 app.add_middleware(RequestContextMiddleware, hsts=settings.is_production)
 
-for r in (health, auth, courses, materials, chat, assignments, community, study, lecturer, admin):
+for r in (health, auth, courses, materials, content, chat, assignments, community, discussions, study, lecturer, admin):
     app.include_router(r.router)

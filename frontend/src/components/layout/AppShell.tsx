@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Library,
   Menu,
+  MessagesSquare,
   Presentation,
   ShieldCheck,
   UserRound,
@@ -54,6 +55,9 @@ function StudentNav({ staff, admin }: { staff: boolean; admin: boolean }) {
         <NavItem to="/courses" icon={<BookOpen />}>
           Course catalogue
         </NavItem>
+        <NavItem to="/community" icon={<MessagesSquare />}>
+          Community Q&A
+        </NavItem>
       </div>
       {(staff || admin) && (
         <>
@@ -86,6 +90,9 @@ function LecturerNav({ admin }: { admin: boolean }) {
         </NavItem>
         <NavItem to="/lecturer/courses" icon={<Presentation />}>
           My courses
+        </NavItem>
+        <NavItem to="/lecturer/community" icon={<MessagesSquare />}>
+          Community Q&A
         </NavItem>
       </div>
       <SectionLabel>Workspaces</SectionLabel>

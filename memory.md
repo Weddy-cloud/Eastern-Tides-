@@ -2,7 +2,7 @@
 
 Working memory for anyone picking up this codebase, human or AI. It records **why** things are the way they are, what is unfinished, and the traps already found. The README covers setup and features. Update this file when you make a decision that someone later would otherwise have to rediscover.
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-07 (community Q&A, upload review)_
 
 ---
 
@@ -15,6 +15,8 @@ _Last updated: 2026-12-07_
 | Sample courses | `DNET 101` and `AWS 101` are seeded in the dev DB and owned by the test lecturer account: 17 materials, all `ready`, 113 chunks. Retrieval and full answers were verified live on 2026-12-07. |
 | Frontend | Complete. Typecheck and lint clean, production build passes. |
 | End-to-end against real services | **Not yet verified.** All AI, storage and auth services are stubbed in tests. The first live run should exercise upload → indexing → ask → review inbox → FAQ. |
+| Community Q&A | `/community` (and `/lecturer/community`), per-course Discussions tabs. Router `routers/discussions.py`. Tested offline in `tests/test_community_content.py`. |
+| Upload review | Uploads create a draft → LLM structures it → lecturer approves → material + sections published and indexed. Router `routers/content.py`, service `services/content_service.py`. **Not yet run against live Groq.** |
 | Deployment | Dockerfiles, `docker-compose.yml` and GitHub Actions CI exist. No hosting target chosen yet. |
 | Git | Production overhaul committed (`c8a25e9`, `45ec44d`). Lecturer portal, roles and seed work is uncommitted on `development` (as of the date above). |
 
@@ -52,6 +54,10 @@ React SPA (Vite) ──HTTPS + Clerk JWT──▶ FastAPI ──▶ MongoDB  (sy
 | **Separate lecturer portal at `/lecturer`** (portal). `AppShell variant="lecturer"` has its own nav and tinted sidebar. Old `/teach`, `/manage/...` and `/admin/courses/...` URLs redirect and keep their query string. Sign-in lands on `/home`, which sends staff to `/lecturer` and students to `/dashboard`. | The product owner wanted lecturers on a different route from the student learning area. `RoleGuard` renders immediately if the Clerk claim allows the route, and otherwise waits for `/auth/me`. It is UX only; the API enforces permissions. |
 | **Seed content is original Markdown rendered to PDF with fpdf2** (portal), then uploaded and indexed through the same Cloudinary → ingestion path as real uploads. Materials are matched by `seed_key` for idempotency and are marked `notified: true`. | This exercises the real pipeline and avoids redistributing copyrighted PDFs. Tables are rendered as labelled rows ("**Cell**. Header: value; ..."), because grid tables with wrapped cells extract from PDFs as interleaved text, which ruins retrieval. |
 | **MongoDB is the source of truth; Pinecone is a derived index.** | Chunks are stored in `material_chunks` with their Pinecone vector IDs, so we can re-index, delete by exact ID, and build study context without calling Pinecone. |
+| **Uploads are reviewed before publishing** (2026-12-07). `POST /courses/{id}/drafts` stores the PDF in Cloudinary and a `material_drafts` doc; `process_draft` extracts pages, sends ~`CONTENT_BATCH_CHARS` batches to Groq (JSON mode) for sections, then an overview call (fast model). The lecturer edits and approves; only then are `materials` + `material_sections` written and the sections indexed. The draft's `_id` becomes the material's `_id`, so the Cloudinary file never moves. | The product owner wants lecturers to approve AI-structured content before students or the assistant see it. A batch the LLM fails on falls back to raw text plus a warning instead of failing the whole draft. |
+| **`materials.content_source`**: `structured` materials are indexed from their approved sections (each chunk cites its section's `page_start`); `pdf` materials (seeds, legacy uploads) are indexed from PDF pages. Editing published content (`PUT /materials/{id}/content`) switches a material to `structured` and re-indexes it. | Approved content is what the assistant should know. The cost is coarser page citations (section start, not exact page). Seeds keep `pdf` so their exact-page citations survive. |
+| **Seed sections are built from the Markdown** (`sections_from_markdown`), not the LLM. `## ` headings become sections, "Learning outcomes" becomes the objectives, and start pages are found by locating each heading in the rendered PDF. Re-running `seed` backfills sections for existing seed materials. | Deterministic and free, and lets seeded courses serve lessons from MongoDB. |
+| **Community Q&A is separate from the review inbox and FAQs.** Collections: `questions`, `answers`, `votes` (unique per user+target), `question_views` (one view per user). Scores, `answer_count`, `staff_answer_count` and `accepted_answer_id` are denormalised on the question. Reputation (`users.reputation`): +5 question upvote, +10 answer upvote, -2 downvote, +15 accepted (not for self-answers). Not reversed when posts are deleted. | Stack Overflow-style peer help. Author IDs are never returned (only `is_mine`), so anonymous student questions stay anonymous. Moderators: admins, course staff for course questions, any lecturer for general ones. Authors can't delete questions that others have answered. Deleting a course unlinks its questions instead of deleting them. |
 | **Delete vectors by ID, not by metadata filter.** | Pinecone serverless indexes don't support delete-by-filter. The filter path is kept only as a fallback for older materials that have no stored IDs. |
 | **Material status machine:** `queued → processing → ready \| failed`. `is_indexed` is kept for compatibility. | The UI polls while any material is `queued` or `processing`. On startup the API re-queues anything stuck in those states (interrupted deploys). |
 | **Cloudinary `public_id` = the material's ObjectId plus `.pdf`.** | Previously the filename was used, so same-named uploads overwrote each other. The `.pdf` suffix makes Cloudinary serve `application/pdf`, which lets the side-panel iframe render it. |
@@ -77,6 +83,9 @@ React SPA (Vite) ──HTTPS + Clerk JWT──▶ FastAPI ──▶ MongoDB  (sy
 | `materials` | `course_id`, `status`, `week`, `type`, `file_url`, `cloudinary_public_id`, `page_count`, `chunk_count`, `index_error`, `notified`, `seed_key?` | `notified` stops re-indexing from notifying students again. |
 | `material_chunks` | `material_id`, `course_id`, `page_number`, `chunk_index`, `text`, `pinecone_vector_id` | |
 | `chat_messages` | `user_id`, `course_id`, `session_id`, `question`, `question_key`, `answer`, `citations[]`, `sources[]`, `no_results`, `verified`, `faq_id`, `feedback`, `feedback_comment`, `needs_review`, `lecturer_reply`, `resolved_at` | |
+| `material_drafts` | `course_id`, `status` (`processing → review → approving`, or `failed`), `progress{done,total}`, `warnings[]`, `content{summary, learning_objectives, sections[]}`, file fields | Deleted on approval or discard. `approving` is a claim so a double-click can't publish twice; reset to `review` on start-up. |
+| `material_sections` | `material_id`, `course_id`, `order`, `title`, `summary`, `content` (Markdown), `key_points[]`, `key_terms[]`, `page_start`, `page_end` | What students read in the Lessons view. `materials` also gets `summary`, `learning_objectives`, `section_count`, `approved_by/at`. |
+| `questions` / `answers` / `votes` / `question_views` | see the decisions table | Text index `questions_text` (title ×10, tags ×5, body ×1) for search and similar-question lookup, with a regex fallback. |
 | `faqs` | `course_id`, `question`, `answer`, `embedding[384]`, `hit_count` | `embedding` is never returned by the API. |
 | `announcements` | `course_id`, `title`, `body`, `pinned`, `author_name` | |
 | `notifications` | `user_id`, `type`, `title`, `body`, `link`, `read` | **Expire after 90 days** via a TTL index on `created_at`. |
@@ -119,6 +128,7 @@ Pinecone vector IDs: `chunk_{material_id}_{page}_{chunk_index}`, namespace = `co
 
 Roughly in priority order:
 
+1. **Run the upload-review flow against live Groq** with a real lecture PDF. Check section quality, `CONTENT_MAX_TOKENS` (reasoning tokens count), and Groq rate limits on large PDFs (each batch is one call). Consider an OCR step for scanned PDFs.
 1. **Do a first end-to-end run against real services** and confirm Groq JSON mode works for quizzes and summaries with the configured model.
 2. **Before running more than one replica,** move rate limiting to Redis and ingestion to a queue (e.g. arq or Celery). The ingestion queue currently runs on FastAPI `BackgroundTasks` with a concurrency semaphore.
 3. **Scanned PDFs** fail with "No selectable text found." Adding OCR (e.g. Tesseract or a cloud OCR step) is the obvious next feature.
