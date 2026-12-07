@@ -10,18 +10,9 @@ import CourseRow from "../components/course/CourseRow";
 import { ButtonLink } from "../components/ui/Button";
 import EmptyState from "../components/ui/EmptyState";
 import { SkeletonRows } from "../components/ui/Skeleton";
-import { isStaff, useCurrentUser } from "../hooks/useCurrentUser";
-import { greeting, timeAgo } from "../lib/utils";
-
-function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
-  return (
-    <div className="border-l border-line pl-4 first:border-0 first:pl-0">
-      <p className="eyebrow">{label}</p>
-      <p className="mt-1 font-serif text-3xl leading-none">{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
-    </div>
-  );
-}
+import Stat from "../components/ui/Stat";
+import { STAFF_HOME, isStaff, useCurrentUser } from "../hooks/useCurrentUser";
+import { greeting, pluralize, timeAgo } from "../lib/utils";
 
 export default function DashboardPage() {
   const { data: user } = useCurrentUser();
@@ -32,8 +23,8 @@ export default function DashboardPage() {
     queryFn: () => getCourses({ enrolled: true, limit: 50 }),
   });
   const teachingQ = useQuery({
-    queryKey: ["courses", { mine: true }],
-    queryFn: () => getCourses({ mine: true, limit: 50 }),
+    queryKey: ["courses", { mine: true, limit: 1 }],
+    queryFn: () => getCourses({ mine: true, limit: 1 }),
     enabled: staff,
   });
   const feedQ = useQuery({ queryKey: ["announcement-feed"], queryFn: () => getAnnouncementFeed(6) });
@@ -56,24 +47,20 @@ export default function DashboardPage() {
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-10">
           {staff && (
-            <section>
-              <div className="mb-3 flex items-baseline justify-between">
-                <h2 className="text-xl">Teaching</h2>
-                <Link to="/teach" className="text-sm text-tide hover:underline">
-                  Manage
-                </Link>
+            <section className="flex flex-col gap-3 rounded-lg border border-line bg-tide-soft/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="eyebrow">Lecturer portal</p>
+                <p className="mt-1 text-sm text-ink-2">
+                  {teachingQ.data
+                    ? teachingQ.data.total
+                      ? `You teach ${pluralize(teachingQ.data.total, "course")}. Upload materials and answer student questions there.`
+                      : "Create your first course and upload materials there."
+                    : "Manage your courses, uploads and student questions."}
+                </p>
               </div>
-              {teachingQ.isLoading ? (
-                <SkeletonRows rows={2} />
-              ) : teachingQ.data?.items.length ? (
-                <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-                  {teachingQ.data.items.map((c) => (
-                    <CourseRow key={c.id} course={c} to={`/teach/courses/${c.id}`} />
-                  ))}
-                </div>
-              ) : (
-                <EmptyState title="You're not teaching any courses yet" action={<ButtonLink to="/teach">Create a course</ButtonLink>} />
-              )}
+              <ButtonLink to={STAFF_HOME} size="sm">
+                Open portal <ArrowRight className="h-4 w-4" />
+              </ButtonLink>
             </section>
           )}
 

@@ -265,11 +265,13 @@ async def list_lecturers(
     course = await get_course_or_404(db, course_id)
     ids = [course["lecturer_id"], *(course.get("co_lecturers") or [])]
     users = {u["_id"]: u async for u in db.users.find({"_id": {"$in": ids}}, {"first_name": 1, "last_name": 1, "email": 1})}
+    # Staff emails are visible to the course team only, not to every signed-in user.
+    show_email = can_manage_course(user, course)
     return [
         {
             "id": str(i),
             "name": full_name(users.get(i)),
-            "email": users.get(i, {}).get("email", ""),
+            "email": users.get(i, {}).get("email", "") if show_email else "",
             "is_owner": i == course["lecturer_id"],
         }
         for i in ids
@@ -299,7 +301,7 @@ async def add_co_lecturer(
         [target["_id"]],
         type="course",
         title=f"You were added as a lecturer on {course['code']}",
-        link=f"/manage/courses/{course_id}",
+        link=f"/lecturer/courses/{course_id}",
         course_id=course["_id"],
     )
     await audit(db, user, "course.add_lecturer", "course", course["_id"], {"email": payload.email})

@@ -63,7 +63,9 @@ async def delete_material_vectors(course_id: str, material_id: str, vector_ids: 
                 await asyncio.to_thread(index.delete, ids=vector_ids[i : i + 1000], namespace=course_id)
         else:
             await asyncio.to_thread(index.delete, filter={"material_id": material_id}, namespace=course_id)
-    except Exception:
+    except Exception as e:
+        if "Namespace not found" in str(e) or getattr(e, "status", None) == 404:
+            return  # Nothing indexed for this course yet.
         logger.exception("Failed to delete vectors for material %s", material_id)
 
 

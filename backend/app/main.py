@@ -10,7 +10,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.database import close_db, connect_db, ensure_indexes, get_database, run_migrations
-from app.routers import admin, assignments, auth, chat, community, courses, health, materials, study
+from app.routers import admin, assignments, auth, chat, community, courses, health, lecturer, materials, study
 from app.services.ingestion_service import resume_pending_ingestions
 
 configure_logging(settings.log_level, settings.log_json)
@@ -58,5 +58,5 @@ app.add_middleware(
 )
 app.add_middleware(RequestContextMiddleware, hsts=settings.is_production)
 
-for r in (health, auth, courses, materials, chat, assignments, community, study, admin):
+for r in (health, auth, courses, materials, chat, assignments, community, study, lecturer, admin):
     app.include_router(r.router)

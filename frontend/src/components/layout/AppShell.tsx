@@ -1,11 +1,25 @@
 import { UserButton } from "@clerk/react";
-import { BookOpen, GraduationCap, Home, Menu, Presentation, ShieldCheck, UserRound, X } from "lucide-react";
+import {
+  ArrowLeftRight,
+  BookOpen,
+  GraduationCap,
+  Home,
+  LayoutDashboard,
+  Library,
+  Menu,
+  Presentation,
+  ShieldCheck,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { isStaff, useCurrentUser } from "../../hooks/useCurrentUser";
+import { STAFF_HOME, isStaff, useCurrentUser } from "../../hooks/useCurrentUser";
 import { cn } from "../../lib/utils";
 import Logo from "./Logo";
 import NotificationBell from "./NotificationBell";
+
+export type ShellVariant = "student" | "lecturer";
 
 function NavItem({ to, icon, children, end }: { to: string; icon: ReactNode; children: ReactNode; end?: boolean }) {
   return (
@@ -29,44 +43,78 @@ function SectionLabel({ children }: { children: ReactNode }) {
   return <p className="eyebrow mt-6 mb-1.5 px-2.5">{children}</p>;
 }
 
-function SidebarContent() {
+function StudentNav({ staff, admin }: { staff: boolean; admin: boolean }) {
+  return (
+    <>
+      <SectionLabel>Study</SectionLabel>
+      <div className="space-y-0.5">
+        <NavItem to="/dashboard" icon={<Home />}>
+          Home
+        </NavItem>
+        <NavItem to="/courses" icon={<BookOpen />}>
+          Course catalogue
+        </NavItem>
+      </div>
+      {(staff || admin) && (
+        <>
+          <SectionLabel>Workspaces</SectionLabel>
+          <div className="space-y-0.5">
+            {staff && (
+              <NavItem to={STAFF_HOME} icon={<ArrowLeftRight />}>
+                Lecturer portal
+              </NavItem>
+            )}
+            {admin && (
+              <NavItem to="/admin" icon={<ShieldCheck />}>
+                Platform admin
+              </NavItem>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function LecturerNav({ admin }: { admin: boolean }) {
+  return (
+    <>
+      <SectionLabel>Teaching</SectionLabel>
+      <div className="space-y-0.5">
+        <NavItem to="/lecturer" icon={<LayoutDashboard />} end>
+          Overview
+        </NavItem>
+        <NavItem to="/lecturer/courses" icon={<Presentation />}>
+          My courses
+        </NavItem>
+      </div>
+      <SectionLabel>Workspaces</SectionLabel>
+      <div className="space-y-0.5">
+        <NavItem to="/dashboard" icon={<ArrowLeftRight />}>
+          Student view
+        </NavItem>
+        <NavItem to="/courses" icon={<Library />}>
+          Course catalogue
+        </NavItem>
+        {admin && (
+          <NavItem to="/admin" icon={<ShieldCheck />}>
+            Platform admin
+          </NavItem>
+        )}
+      </div>
+    </>
+  );
+}
+
+function SidebarContent({ variant }: { variant: ShellVariant }) {
   const { data: user } = useCurrentUser();
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ");
+  const admin = user?.role === "admin";
 
   return (
     <div className="flex h-full flex-col">
       <nav className="flex-1 overflow-y-auto px-3 pt-2">
-        <SectionLabel>Study</SectionLabel>
-        <div className="space-y-0.5">
-          <NavItem to="/dashboard" icon={<Home />}>
-            Home
-          </NavItem>
-          <NavItem to="/courses" icon={<BookOpen />}>
-            Course catalogue
-          </NavItem>
-        </div>
-
-        {isStaff(user) && (
-          <>
-            <SectionLabel>Teaching</SectionLabel>
-            <div className="space-y-0.5">
-              <NavItem to="/teach" icon={<Presentation />}>
-                My courses
-              </NavItem>
-            </div>
-          </>
-        )}
-
-        {user?.role === "admin" && (
-          <>
-            <SectionLabel>Administration</SectionLabel>
-            <div className="space-y-0.5">
-              <NavItem to="/admin" icon={<ShieldCheck />}>
-                Platform
-              </NavItem>
-            </div>
-          </>
-        )}
+        {variant === "lecturer" ? <LecturerNav admin={admin} /> : <StudentNav staff={isStaff(user)} admin={admin} />}
 
         <SectionLabel>You</SectionLabel>
         <div className="space-y-0.5">
@@ -90,27 +138,44 @@ function SidebarContent() {
   );
 }
 
-export default function AppShell() {
+function PortalTag({ variant }: { variant: ShellVariant }) {
+  if (variant !== "lecturer") return null;
+  return (
+    <span className="rounded-sm bg-tide px-1.5 py-0.5 font-mono text-[0.625rem] font-medium tracking-wider text-white uppercase">
+      Lecturer
+    </span>
+  );
+}
+
+export default function AppShell({ variant = "student" }: { variant?: ShellVariant }) {
   const location = useLocation();
   // The drawer is open only for the page it was opened on, so navigating closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const mobileOpen = openOn === location.pathname;
   const setMobileOpen = (open: boolean) => setOpenOn(open ? location.pathname : null);
+  const home = variant === "lecturer" ? STAFF_HOME : "/dashboard";
+  const sidebarTone = variant === "lecturer" ? "bg-tide-soft/70 border-t-2 border-t-tide" : "bg-[#f2efe7]";
 
   return (
     <div className="min-h-screen">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-[#f2efe7] lg:flex">
+      <aside className={cn("fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line lg:flex", sidebarTone)}>
         <div className="flex h-14 items-center justify-between px-4">
-          <Logo to="/dashboard" />
+          <Logo to={home} />
           <NotificationBell />
         </div>
-        <SidebarContent />
+        <div className="-mt-1 px-4">
+          <PortalTag variant={variant} />
+        </div>
+        <SidebarContent variant={variant} />
       </aside>
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-line bg-paper/95 px-4 backdrop-blur lg:hidden">
-        <Logo to="/dashboard" />
+        <div className="flex items-center gap-2">
+          <Logo to={home} />
+          <PortalTag variant={variant} />
+        </div>
         <div className="flex items-center gap-1">
           <NotificationBell align="right" />
           <button
@@ -126,7 +191,7 @@ export default function AppShell() {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 animate-fade-in bg-ink/40" onClick={() => setMobileOpen(false)} />
-          <div className="absolute inset-y-0 right-0 flex w-72 animate-slide-in flex-col bg-[#f2efe7]">
+          <div className={cn("absolute inset-y-0 right-0 flex w-72 animate-slide-in flex-col", sidebarTone)}>
             <div className="flex h-14 items-center justify-end px-3">
               <button
                 onClick={() => setMobileOpen(false)}
@@ -136,7 +201,7 @@ export default function AppShell() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <SidebarContent />
+            <SidebarContent variant={variant} />
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ from pymongo.errors import DuplicateKeyError
 from app.config import settings
 from app.database import get_database
 from app.services.auth_service import fetch_clerk_user, profile_from_clerk, verify_clerk_token
+from app.services.role_service import needs_clerk_sync, schedule_clerk_sync
 from app.utils.helpers import as_utc, to_object_id, utcnow
 
 logger = logging.getLogger(__name__)
@@ -91,10 +92,20 @@ async def get_current_user(
         now = utcnow()
         if not last_seen or (now - as_utc(last_seen)).total_seconds() > 300:
             updates["last_seen_at"] = now
+            # Accounts created before profiles were fetched from Clerk have a blank email.
+            if not user.get("email"):
+                clerk_data = await fetch_clerk_user(clerk_id)
+                if clerk_data:
+                    updates.update(profile_from_clerk(clerk_data))
+                    if updates.get("email") in settings.admin_email_set:
+                        updates["role"] = "admin"
         if updates:
             user = await db.users.find_one_and_update(
                 {"_id": user["_id"]}, {"$set": updates}, return_document=ReturnDocument.AFTER
             )
+    # Roles may be edited directly in MongoDB; mirror any change to Clerk in the background.
+    if needs_clerk_sync(user, payload):
+        schedule_clerk_sync(db, user)
     return user
 
 

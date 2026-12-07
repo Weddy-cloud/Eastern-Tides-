@@ -62,6 +62,26 @@ async def fetch_clerk_user(clerk_id: str) -> dict | None:
         return None
 
 
+async def push_role_to_clerk(clerk_id: str, role: str) -> bool:
+    """Mirror the role into Clerk `public_metadata.role` (merged, not replaced).
+
+    Users can't edit public metadata, so it is safe to expose as a session-token claim.
+    MongoDB stays the source of truth; this is a read-only copy for Clerk and the frontend.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.patch(
+                f"https://api.clerk.com/v1/users/{clerk_id}/metadata",
+                headers={"Authorization": f"Bearer {settings.clerk_secret_key}"},
+                json={"public_metadata": {"role": role}},
+            )
+            resp.raise_for_status()
+            return True
+    except Exception:
+        logger.warning("Could not sync role %s to Clerk for %s", role, clerk_id)
+        return False
+
+
 def profile_from_clerk(data: dict) -> dict:
     email = ""
     primary_id = data.get("primary_email_address_id")

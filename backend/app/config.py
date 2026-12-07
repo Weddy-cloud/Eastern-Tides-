@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     clerk_webhook_secret: str = ""
     # Comma-separated list of allowed `azp` claims (frontend origins). Empty disables the check.
     clerk_authorized_parties: str = ""
+    # Mirror users.role into Clerk public_metadata.role (MongoDB stays the source of truth).
+    clerk_role_sync: bool = True
 
     cloudinary_cloud_name: str
     cloudinary_api_key: str
@@ -35,6 +37,9 @@ class Settings(BaseSettings):
 
     hf_api_token: str = ""
 
+    # pinecone (default, uses PINECONE_API_KEY) | huggingface (uses HF_API_TOKEN + EMBEDDING_MODEL)
+    embedding_provider: str = "pinecone"
+    pinecone_embedding_model: str = "llama-text-embed-v2"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_dimension: int = 384
     chunk_size: int = 500
@@ -42,8 +47,10 @@ class Settings(BaseSettings):
     rag_top_k: int = 6
     rag_similarity_threshold: float = 0.3
     faq_match_threshold: float = 0.82
-    llm_model: str = "llama-3.3-70b-versatile"
-    llm_fast_model: str = "llama-3.1-8b-instant"
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_fast_model: str = "openai/gpt-oss-20b"
+    # Only sent to reasoning models (gpt-oss, qwen3). Reasoning tokens count toward LLM_MAX_TOKENS.
+    llm_reasoning_effort: str = "low"
     llm_temperature: float = 0.2
     llm_max_tokens: int = 1024
     llm_timeout_seconds: float = 60.0

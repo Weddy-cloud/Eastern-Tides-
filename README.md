@@ -14,7 +14,8 @@ Course materials in one place, with a study assistant that answers **only** from
 - **Practice quizzes**: multiple-choice questions from a material (optionally a page range). Answers are graded on the server and only revealed after submission, with explanations and the page to revisit.
 - Course FAQ, announcements, a notifications bell, progress on the dashboard, and a one-click export of all their data.
 
-**Lecturers**
+**Lecturers** (in their own **lecturer portal** at `/lecturer`, separate from the student learning area)
+- An overview of every course they teach: materials still indexing or failed, questions waiting in the review inbox, and this week's activity, with one-click links to fix each item.
 - Drag-and-drop multi-file upload. Week, type and title are guessed from file names. Indexing status updates live, and failed files can be retried.
 - **Review inbox** (the knowledge-gap loop): questions the assistant couldn't answer, and answers students rated unhelpful (with their comments), are grouped by question. One reply notifies every student who asked, and can be published as a **verified FAQ** that the assistant then treats as authoritative for similar future questions.
 - Announcements (notify enrolled students), FAQ management, co-lecturers/TAs, roster with CSV export, archive/delete.
@@ -35,7 +36,74 @@ Course materials in one place, with a study assistant that answers **only** from
 | Delete a course | | Courses they own | All courses |
 | Change roles, suspend accounts, view audit log | | | ✓ |
 
-New accounts start as students. An admin promotes lecturers from **Platform → People**.
+New accounts start as students. See [Roles and the lecturer portal](#roles-and-the-lecturer-portal) for how to make someone a lecturer.
+
+## Roles and the lecturer portal
+
+Lecturers sign in through the same Clerk sign-in as students. Role-based access control (RBAC) then decides what they see:
+
+- **Students** land on `/dashboard`, the learning area (catalogue, Ask, study guides, quizzes).
+- **Lecturers and admins** land on `/lecturer`, the **lecturer portal**. It has its own sidebar and pages: an overview of their courses, course creation, uploads, the review inbox, FAQ, announcements, insights and settings. A **Student view** link switches to the learning area and back.
+- The API enforces every permission on the server; hiding routes in the UI is only a convenience.
+
+### Making someone a lecturer
+
+**MongoDB `users.role` is the source of truth**, and it is read on every API request, so a change takes effect on the user's next request with no redeploy and no sign-out. The user must have signed in once so their record exists. Use any of these:
+
+```bash
+# 1. CLI (recommended): audited, notifies the user, and syncs Clerk immediately
+cd backend
+python -m app.cli users                                   # find the user (email, Clerk ID)
+python -m app.cli set-role lecturer@uni.edu lecturer      # or a Clerk ID: user_2abc...
+python -m app.cli set-role lecturer@uni.edu student       # revoke
+```
+
+```js
+// 2. Directly in MongoDB (mongosh or Atlas Data Explorer)
+db.users.updateOne({ email: "lecturer@uni.edu" }, { $set: { role: "lecturer" } })
+```
+
+```text
+3. Admin console: Platform admin → People → change role
+```
+
+With Docker, run the CLI inside the API container: `docker compose exec backend python -m app.cli set-role lecturer@uni.edu lecturer`.
+
+### How Clerk enforces it
+
+The backend mirrors the role into the user's Clerk **`public_metadata.role`**. Users can't edit public metadata, so it is safe to put in their session token:
+
+- The CLI and admin console push the new role to Clerk straight away.
+- A role changed directly in MongoDB is detected on the user's next request (`users.clerk_role_synced` no longer matches `role`) and pushed to Clerk in the background.
+- If someone edits the role in the Clerk dashboard instead, the next request restores the MongoDB value. Always change roles in MongoDB, not in Clerk.
+
+**One-time Clerk setup:** in the Clerk dashboard go to **Sessions → Customize session token** and add:
+
+```json
+{ "role": "{{user.public_metadata.role}}" }
+```
+
+The frontend then reads the role from the session token and can route a lecturer to the portal before `/auth/me` returns. `/auth/me` (MongoDB) always has the final say. Without this step everything still works; routing just waits for `/auth/me`. Session tokens refresh about every minute, so the claim catches up within a minute of a role change.
+
+## Sample courses
+
+The repo ships two complete sample courses with original lecture notes, rendered to text-based PDFs and indexed through the normal upload pipeline:
+
+| Code | Course | Materials |
+|---|---|---|
+| `DNET 101` | **Fundamentals of .NET** (.NET 10 LTS and C#) | 8 weekly notes (toolchain, C#, OOP, collections and LINQ, async, ASP.NET Core, EF Core, testing and deployment) and a practice exam with suggested answers |
+| `AWS 101` | **Fundamentals of AWS**, aligned to the Cloud Practitioner (CLF-C02) domains | 7 weekly notes (cloud concepts, global infrastructure, security and IAM, compute, storage, databases and networking, monitoring, pricing and support) and a 26-question practice exam with explanations |
+
+```bash
+cd backend
+python -m app.cli seed --owner lecturer@uni.edu             # create both courses, upload and index
+python -m app.cli seed --owner you@uni.edu --promote        # also promote the owner to lecturer
+python -m app.cli seed --owner lecturer@uni.edu --course "AWS 101"
+python -m app.cli seed --owner lecturer@uni.edu --no-index  # upload only; the API indexes on start-up
+python -m app.cli seed-pdfs ./seed-pdfs                     # just write the PDFs to a folder
+```
+
+Seeding is idempotent: existing courses and materials are skipped and failed ones are re-indexed. Seeded materials don't notify students. The notes live in `backend/app/seed/content/` as Markdown, so lecturers can edit them; see `backend/app/seed/catalog.py` to add a course.
 
 ## Tech stack
 
@@ -47,8 +115,8 @@ New accounts start as students. An admin promotes lecturers from **Platform → 
 | Database | MongoDB (Motor async driver) |
 | File storage | Cloudinary |
 | Vector DB | Pinecone (one namespace per course) |
-| LLM | Groq — `llama-3.3-70b-versatile` for answers, `llama-3.1-8b-instant` for follow-up rewriting |
-| Embeddings | Hugging Face Inference API (`all-MiniLM-L6-v2`, 384-d) |
+| LLM | Groq — `openai/gpt-oss-120b` for answers, `openai/gpt-oss-20b` for follow-up rewriting (reasoning effort `low`) |
+| Embeddings | Pinecone Inference (`llama-text-embed-v2`, 384-d); Hugging Face optional |
 
 ## Getting started
 
@@ -57,7 +125,7 @@ New accounts start as students. An admin promotes lecturers from **Platform → 
 - Node.js 20+ and Python 3.11+
 - MongoDB (local or Atlas)
 - Accounts for Clerk, Cloudinary, Pinecone, Groq and Hugging Face
-- A Pinecone index with **dimension 384** and **cosine** metric
+- A **standard dense** Pinecone index (not an integrated or document-schema index) with **dimension 384** and **cosine** metric
 
 ### Backend
 
@@ -92,9 +160,11 @@ Point a Clerk webhook at `POST /api/v1/auth/webhook` for `user.created`, `user.u
 ### First-run checklist
 
 1. Sign in once with the email you put in `ADMIN_EMAILS`. You become an admin automatically.
-2. Go to **Platform → People** and promote your lecturers.
-3. As a lecturer, create a course under **My courses** and upload a few text-based PDFs. Wait for each status to clear (usually under a minute).
-4. As a student, enroll from the catalogue and try **Ask**. Then ask something the materials don't cover, and confirm it appears in the lecturer's **Review inbox**.
+2. Make your lecturers lecturers: `python -m app.cli set-role <email> lecturer` (they must have signed in once), or use **Platform admin → People**.
+3. Add the Clerk session-token claim described in [How Clerk enforces it](#how-clerk-enforces-it).
+4. Seed the sample courses: `python -m app.cli seed --owner <lecturer email>`.
+5. As a lecturer, open the **lecturer portal**, create a course and upload a few text-based PDFs. Wait for each status to clear (usually under a minute).
+6. As a student, enroll from the catalogue and try **Ask**. Then ask something the materials don't cover, and confirm it appears in the lecturer's **Review inbox**.
 
 ## Configuration
 
@@ -103,11 +173,13 @@ All backend settings come from `backend/.env`; see [`backend/.env.example`](back
 | Variable | Default | What it controls |
 |---|---|---|
 | `ADMIN_EMAILS` | — | Comma-separated emails promoted to admin on sign-in |
+| `CLERK_ROLE_SYNC` | `true` | Mirror each user's role into Clerk `public_metadata.role` |
 | `CLERK_AUTHORIZED_PARTIES` | — | Allowed frontend origins for tokens (set in production) |
 | `RAG_TOP_K` | `6` | Excerpts retrieved per question |
 | `RAG_SIMILARITY_THRESHOLD` | `0.3` | Below this, a match is ignored and the question counts as unanswered |
 | `FAQ_MATCH_THRESHOLD` | `0.82` | How close a question must be to a verified FAQ to use it |
-| `LLM_MODEL` / `LLM_FAST_MODEL` | `llama-3.3-70b-versatile` / `llama-3.1-8b-instant` | Answering model / follow-up rewriting model |
+| `LLM_MODEL` / `LLM_FAST_MODEL` | `openai/gpt-oss-120b` / `openai/gpt-oss-20b` | Answering model / follow-up rewriting model. Groq retires models; list current ones at console.groq.com |
+| `EMBEDDING_PROVIDER` | `pinecone` | `pinecone` (Pinecone Inference, `llama-text-embed-v2` at 384 dimensions) or `huggingface` (needs paid HF inference credits). Re-index all materials after switching |
 | `CHAT_HISTORY_TURNS` | `3` | Previous turns sent with a follow-up |
 | `MAX_UPLOAD_MB` / `MAX_PDF_PAGES` | `25` / `400` | Upload limits |
 | `INGESTION_CONCURRENCY` | `2` | PDFs indexed at once per server process |
@@ -132,6 +204,7 @@ All endpoints are under `/api/v1` and need a Clerk bearer token, except health c
 | Announcements | `GET/POST /courses/{id}/announcements`, `GET /announcements/feed`, `PATCH/DELETE /announcements/{id}` |
 | Notifications | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` |
 | Study | `GET /materials/{id}/summary`, `POST /quizzes`, `GET /quizzes/{id}`, `POST /quizzes/{id}/submit`, `GET /me/progress` |
+| Lecturer portal | `GET /lecturer/overview` |
 | Admin | `GET /admin/stats`, `GET /admin/users`, `PATCH /admin/users/{id}/role`, `PATCH /admin/users/{id}/suspension`, `GET /admin/audit-logs` |
 | Health | `GET /health`, `GET /health/ready` (outside `/api/v1`) |
 

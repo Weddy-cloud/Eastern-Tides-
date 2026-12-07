@@ -41,6 +41,23 @@ def db():
     return AsyncMongoMockClient()["test_db"]
 
 
+@pytest.fixture(autouse=True)
+def clerk_roles(monkeypatch):
+    """Never call Clerk from tests; record role syncs instead."""
+    from app.services import role_service
+
+    pushed: list[tuple[str, str]] = []
+
+    async def fake_push(clerk_id: str, role: str) -> bool:
+        pushed.append((clerk_id, role))
+        return True
+
+    monkeypatch.setattr(role_service, "push_role_to_clerk", fake_push)
+    role_service.reset_sync_state()
+    yield pushed
+    role_service.reset_sync_state()
+
+
 @pytest.fixture
 def client(db, monkeypatch):
     async def fake_verify(token: str) -> dict:

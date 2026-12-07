@@ -7,7 +7,9 @@ from pymongo import ReturnDocument
 
 from app.dependencies import get_db, require_role
 from app.models.user import RoleUpdate, SuspensionUpdate, UserListResponse, UserResponse
-from app.services.notification_service import audit, notify_users
+from app.services.notification_service import audit
+from app.services.role_service import RoleChangeError
+from app.services.role_service import change_role as apply_role_change
 from app.utils.helpers import safe_regex, serialize_doc, to_object_id, utcnow
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
@@ -95,15 +97,10 @@ async def change_role(
     target = await db.users.find_one({"_id": oid})
     if not target:
         raise HTTPException(status_code=404, detail="User not found")
-    if target.get("role") == "admin" and payload.role != "admin":
-        if await db.users.count_documents({"role": "admin"}) <= 1:
-            raise HTTPException(status_code=400, detail="At least one admin must remain")
-    updated = await db.users.find_one_and_update(
-        {"_id": oid}, {"$set": {"role": payload.role, "updated_at": utcnow()}}, return_document=ReturnDocument.AFTER
-    )
-    if target.get("role") != payload.role:
-        await audit(db, admin, "user.role_change", "user", oid, {"from": target.get("role"), "to": payload.role})
-        await notify_users(db, [oid], type="account", title=f"Your role is now {payload.role}", link="/dashboard")
+    try:
+        updated = await apply_role_change(db, target, payload.role, actor=admin, source="admin_console")
+    except RoleChangeError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     return serialize_doc(updated)
 
 

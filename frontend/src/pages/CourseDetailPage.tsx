@@ -120,7 +120,7 @@ export default function CourseDetailPage() {
         actions={
           <>
             {course.can_manage && (
-              <ButtonLink to={`/teach/courses/${course.id}`} variant="secondary" size="sm">
+              <ButtonLink to={`/lecturer/courses/${course.id}`} variant="secondary" size="sm">
                 <Settings2 className="h-3.5 w-3.5" /> Manage
               </ButtonLink>
             )}

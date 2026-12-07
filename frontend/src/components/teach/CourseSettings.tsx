@@ -71,7 +71,7 @@ export default function CourseSettings({ course }: { course: Course }) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["courses"] });
       toast.success(`${course.code} deleted.`);
-      navigate("/teach");
+      navigate("/lecturer/courses");
     },
     onError: (e) => toast.error(errorMessage(e)),
   });

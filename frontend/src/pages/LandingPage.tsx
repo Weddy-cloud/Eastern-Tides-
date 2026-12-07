@@ -51,7 +51,7 @@ const POINTS = [
 export default function LandingPage() {
   const { isSignedIn, isLoaded } = useAuth();
   const [year] = useState(() => new Date().getFullYear());
-  if (isLoaded && isSignedIn) return <Navigate to="/dashboard" replace />;
+  if (isLoaded && isSignedIn) return <Navigate to="/home" replace />;
 
   return (
     <div className="min-h-screen">

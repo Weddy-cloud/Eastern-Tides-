@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import HomeRedirect from "./components/auth/HomeRedirect";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import RoleGuard from "./components/auth/RoleGuard";
 import AppShell from "./components/layout/AppShell";
@@ -13,14 +14,20 @@ const CoursesPage = lazy(() => import("./pages/CoursesPage"));
 const CourseDetailPage = lazy(() => import("./pages/CourseDetailPage"));
 const QuizPage = lazy(() => import("./pages/QuizPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
-const TeachHomePage = lazy(() => import("./pages/teach/TeachHomePage"));
-const ManageCoursePage = lazy(() => import("./pages/teach/ManageCoursePage"));
+const LecturerOverviewPage = lazy(() => import("./pages/lecturer/LecturerOverviewPage"));
+const LecturerCoursesPage = lazy(() => import("./pages/lecturer/LecturerCoursesPage"));
+const ManageCoursePage = lazy(() => import("./pages/lecturer/ManageCoursePage"));
 const AdminPage = lazy(() => import("./pages/admin/AdminPage"));
 
+/** Redirects old URLs (from bookmarks and stored notifications), keeping the query string. */
 function LegacyRedirect({ to, tab }: { to: (id: string) => string; tab?: string }) {
   const { courseId = "" } = useParams();
-  return <Navigate to={`${to(courseId)}${tab ? `?tab=${tab}` : ""}`} replace />;
+  const { search } = useLocation();
+  const query = search || (tab ? `?tab=${tab}` : "");
+  return <Navigate to={`${to(courseId)}${query}`} replace />;
 }
+
+const manageUrl = (id: string) => `/lecturer/courses/${id}`;
 
 export default function App() {
   return (
@@ -31,7 +38,10 @@ export default function App() {
         <Route path="/sign-up/*" element={<AuthPage mode="sign-up" />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route element={<AppShell />}>
+          <Route path="/home" element={<HomeRedirect />} />
+
+          {/* Student learning area */}
+          <Route element={<AppShell variant="student" />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/courses/:courseId" element={<CourseDetailPage />} />
@@ -39,21 +49,25 @@ export default function App() {
             <Route path="/quizzes/:quizId" element={<QuizPage />} />
             <Route path="/profile" element={<ProfilePage />} />
 
-            <Route element={<RoleGuard roles={["lecturer", "admin"]} />}>
-              <Route path="/teach" element={<TeachHomePage />} />
-              <Route path="/teach/courses/:courseId" element={<ManageCoursePage />} />
-              <Route path="/manage/courses/:courseId" element={<LegacyRedirect to={(id) => `/teach/courses/${id}`} />} />
-              <Route path="/admin/courses/:courseId" element={<LegacyRedirect to={(id) => `/teach/courses/${id}`} />} />
-              <Route path="/admin/courses/:courseId/upload" element={<LegacyRedirect to={(id) => `/teach/courses/${id}`} />} />
-              <Route
-                path="/admin/courses/:courseId/analytics"
-                element={<LegacyRedirect to={(id) => `/teach/courses/${id}`} tab="insights" />}
-              />
-            </Route>
-
             <Route element={<RoleGuard roles={["admin"]} />}>
               <Route path="/admin" element={<AdminPage />} />
             </Route>
+          </Route>
+
+          {/* Lecturer portal: separate shell, lecturers and admins only */}
+          <Route element={<RoleGuard roles={["lecturer", "admin"]} />}>
+            <Route element={<AppShell variant="lecturer" />}>
+              <Route path="/lecturer" element={<LecturerOverviewPage />} />
+              <Route path="/lecturer/courses" element={<LecturerCoursesPage />} />
+              <Route path="/lecturer/courses/:courseId" element={<ManageCoursePage />} />
+            </Route>
+
+            <Route path="/teach" element={<Navigate to="/lecturer/courses" replace />} />
+            <Route path="/teach/courses/:courseId" element={<LegacyRedirect to={manageUrl} />} />
+            <Route path="/manage/courses/:courseId" element={<LegacyRedirect to={manageUrl} />} />
+            <Route path="/admin/courses/:courseId" element={<LegacyRedirect to={manageUrl} />} />
+            <Route path="/admin/courses/:courseId/upload" element={<LegacyRedirect to={manageUrl} tab="materials" />} />
+            <Route path="/admin/courses/:courseId/analytics" element={<LegacyRedirect to={manageUrl} tab="insights" />} />
           </Route>
         </Route>
 

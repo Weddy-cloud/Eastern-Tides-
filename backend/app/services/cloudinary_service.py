@@ -1,8 +1,10 @@
 import asyncio
 import logging
+import time
 
 import cloudinary
 import cloudinary.uploader
+import cloudinary.utils
 
 from app.config import settings
 from app.core.errors import ExternalServiceError
@@ -55,3 +57,15 @@ async def delete_file(public_id: str) -> None:
         await asyncio.to_thread(cloudinary.uploader.destroy, public_id, resource_type="raw", invalidate=True)
     except Exception:
         logger.exception("Failed to delete Cloudinary asset %s", public_id)
+
+
+def signed_download_url(public_id: str, ttl_seconds: int = 600) -> str:
+    """A short-lived URL signed with the API secret, served by Cloudinary's API host.
+
+    Works even when the account blocks public delivery of PDFs (the default for new
+    Cloudinary accounts), so server-side downloads never depend on that setting.
+    """
+    _ensure_configured()
+    return cloudinary.utils.private_download_url(
+        public_id, "", resource_type="raw", type="upload", expires_at=int(time.time()) + ttl_seconds
+    )

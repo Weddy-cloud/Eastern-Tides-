@@ -10,15 +10,18 @@ _Last updated: 2026-12-07_
 
 | Area | Status |
 |---|---|
-| Backend API (43 endpoints) | Complete. Lint-clean (ruff), 38 offline tests pass. |
+| Backend API (44 endpoints) | Complete. Lint-clean (ruff), 53 offline tests pass. |
+| Lecturer portal | `/lecturer` with its own shell; `GET /api/v1/lecturer/overview`. Roles managed in MongoDB, mirrored to Clerk. |
+| Sample courses | `DNET 101` and `AWS 101` are seeded in the dev DB and owned by the test lecturer account: 17 materials, all `ready`, 113 chunks. Retrieval and full answers were verified live on 2026-12-07. |
 | Frontend | Complete. Typecheck and lint clean, production build passes. |
 | End-to-end against real services | **Not yet verified.** All AI, storage and auth services are stubbed in tests. The first live run should exercise upload → indexing → ask → review inbox → FAQ. |
 | Deployment | Dockerfiles, `docker-compose.yml` and GitHub Actions CI exist. No hosting target chosen yet. |
-| Git | Production overhaul is uncommitted on `development` (as of the date above). |
+| Git | Production overhaul committed (`c8a25e9`, `45ec44d`). Lecturer portal, roles and seed work is uncommitted on `development` (as of the date above). |
 
 ### History
 - **Phase 1 + 2** (commit `123abc4`): first full-stack version with a course catalogue, uploads, a RAG chat widget, assignment helper and basic analytics.
 - **991183e**: mobile navbar and assignment helper page.
+- **Lecturer portal, role CLI, Clerk role mirror, seed courses** (2026-12-07, later the same day): see the decisions table rows marked "portal".
 - **Production overhaul** (2026-12-07): security fixes, async service layer, streaming chat with page citations, review inbox → verified FAQ loop, study guides, quizzes, announcements, notifications, admin console, full UI redesign, tests, Docker and CI. See section 7 for the bugs this fixed.
 
 ---
@@ -44,7 +47,10 @@ React SPA (Vite) ──HTTPS + Clerk JWT──▶ FastAPI ──▶ MongoDB  (sy
 |---|---|
 | **Students must be enrolled to use AI features** (chat, assignment help, study guides, quizzes). Staff always have access. | AI calls cost money and course analytics should reflect real students. Course pages and material downloads stay visible to every signed-in user. Enforced in `ensure_course_access` and mirrored in the UI. |
 | **Course permissions:** owner lecturer, `co_lecturers`, or admin. Only the owner or an admin can delete a course. | Before this, any lecturer could act on any course. Logic lives in `can_manage_course` / `ensure_can_manage`. |
-| **Roles change only through the admin console.** The first admin comes from `ADMIN_EMAILS`. | Previously there was no way to make anyone a lecturer. Admins can't demote themselves, and the last admin can't be removed. |
+| **MongoDB `users.role` is the source of truth for roles** (portal). Change it with `python -m app.cli set-role`, the admin console, or a direct DB edit. All three go through, or are caught by, `services/role_service.py`. The first admin comes from `ADMIN_EMAILS`. | The product owner wants lecturers assigned at the DB level. Roles are read from Mongo on every request, so a DB edit takes effect immediately. Admins can't demote themselves, and the last admin can't be removed (enforced in `change_role`). |
+| **Clerk `public_metadata.role` mirrors the DB role** (portal). `users.clerk_role_synced` stores the last role pushed. `get_current_user` schedules a background push when it differs from `role`, or when the token's `role` claim disagrees (at most once a minute per user). | Lets Clerk (dashboard, session-token claim) reflect roles without making Clerk authoritative. A Clerk-dashboard edit is reverted to the DB value. `CLERK_ROLE_SYNC=false` disables it. Tests stub `role_service.push_role_to_clerk` in an autouse fixture, so they never call Clerk. |
+| **Separate lecturer portal at `/lecturer`** (portal). `AppShell variant="lecturer"` has its own nav and tinted sidebar. Old `/teach`, `/manage/...` and `/admin/courses/...` URLs redirect and keep their query string. Sign-in lands on `/home`, which sends staff to `/lecturer` and students to `/dashboard`. | The product owner wanted lecturers on a different route from the student learning area. `RoleGuard` renders immediately if the Clerk claim allows the route, and otherwise waits for `/auth/me`. It is UX only; the API enforces permissions. |
+| **Seed content is original Markdown rendered to PDF with fpdf2** (portal), then uploaded and indexed through the same Cloudinary → ingestion path as real uploads. Materials are matched by `seed_key` for idempotency and are marked `notified: true`. | This exercises the real pipeline and avoids redistributing copyrighted PDFs. Tables are rendered as labelled rows ("**Cell**. Header: value; ..."), because grid tables with wrapped cells extract from PDFs as interleaved text, which ruins retrieval. |
 | **MongoDB is the source of truth; Pinecone is a derived index.** | Chunks are stored in `material_chunks` with their Pinecone vector IDs, so we can re-index, delete by exact ID, and build study context without calling Pinecone. |
 | **Delete vectors by ID, not by metadata filter.** | Pinecone serverless indexes don't support delete-by-filter. The filter path is kept only as a fallback for older materials that have no stored IDs. |
 | **Material status machine:** `queued → processing → ready \| failed`. `is_indexed` is kept for compatibility. | The UI polls while any material is `queued` or `processing`. On startup the API re-queues anything stuck in those states (interrupted deploys). |
@@ -66,9 +72,9 @@ React SPA (Vite) ──HTTPS + Clerk JWT──▶ FastAPI ──▶ MongoDB  (sy
 
 | Collection | Key fields | Notes |
 |---|---|---|
-| `users` | `clerk_id` (unique), `email`, `role`, `enrolled_courses[ObjectId]`, `is_suspended`, `last_seen_at`, `student_id`, `department`, `level` | `last_seen_at` is written at most every 5 minutes. |
-| `courses` | `code` (unique, uppercased), `lecturer_id`, `co_lecturers[]`, `student_count`, `material_count`, `is_archived` | Counters are changed with conditional atomic updates so they can't go negative or double-count. |
-| `materials` | `course_id`, `status`, `week`, `type`, `file_url`, `cloudinary_public_id`, `page_count`, `chunk_count`, `index_error`, `notified` | `notified` stops re-indexing from notifying students again. |
+| `users` | `clerk_id` (unique), `email`, `role`, `clerk_role_synced`, `enrolled_courses[ObjectId]`, `is_suspended`, `last_seen_at`, `student_id`, `department`, `level` | `last_seen_at` is written at most every 5 minutes. A blank `email` (accounts created before the Clerk profile fix) is backfilled from Clerk on that same cadence. |
+| `courses` | `code` (unique, uppercased), `lecturer_id`, `co_lecturers[]`, `student_count`, `material_count`, `is_archived`, `seed_key?` | Counters are changed with conditional atomic updates so they can't go negative or double-count. |
+| `materials` | `course_id`, `status`, `week`, `type`, `file_url`, `cloudinary_public_id`, `page_count`, `chunk_count`, `index_error`, `notified`, `seed_key?` | `notified` stops re-indexing from notifying students again. |
 | `material_chunks` | `material_id`, `course_id`, `page_number`, `chunk_index`, `text`, `pinecone_vector_id` | |
 | `chat_messages` | `user_id`, `course_id`, `session_id`, `question`, `question_key`, `answer`, `citations[]`, `sources[]`, `no_results`, `verified`, `faq_id`, `feedback`, `feedback_comment`, `needs_review`, `lecturer_reply`, `resolved_at` | |
 | `faqs` | `course_id`, `question`, `answer`, `embedding[384]`, `hit_count` | `embedding` is never returned by the API. |
@@ -118,7 +124,7 @@ Roughly in priority order:
 3. **Scanned PDFs** fail with "No selectable text found." Adding OCR (e.g. Tesseract or a cloud OCR step) is the obvious next feature.
 4. **Cloudinary URLs are public.** Anyone with a link can download a material. Switch to authenticated or signed delivery if materials are sensitive.
 5. **Notifications poll** every 60 seconds. Switch to SSE or WebSockets if load or latency matters.
-6. **Frontend main bundle is about 517 KB**, mostly Clerk. Consider manual chunking.
+6. **Content Security Policy:** nginx sends `nosniff`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`, but no CSP yet. A CSP has to allow Clerk's domains, Cloudinary (the PDF iframe) and Google Fonts.
 7. **No frontend tests yet.** Add Vitest and Testing Library for `useChat` SSE parsing and the quiz flow, and Playwright for one happy path.
 8. **Email notifications** (e.g. via Resend) for announcements and lecturer replies.
 9. **Course codes:** older data may contain duplicate codes, in which case the unique index fails to build (logged at startup). Clean the duplicates and restart.
@@ -127,6 +133,19 @@ Roughly in priority order:
 ---
 
 ## 7. Traps already found
+
+### External services (first live run, 2026-12-07)
+- **Hugging Face Inference returned 402 (out of credits).** Embeddings now default to **Pinecone Inference** (`EMBEDDING_PROVIDER=pinecone`, `llama-text-embed-v2` at 384 dimensions, `passage`/`query` input types). Measured cosine: relevant 0.45–0.66, unrelated <0.15, paraphrased question 0.88, so `RAG_SIMILARITY_THRESHOLD=0.3` and `FAQ_MATCH_THRESHOLD=0.82` still fit. Permanent errors (401/402/403/404) are no longer retried.
+- **Groq retired `llama-3.3-70b-versatile` and `llama-3.1-8b-instant` (404).** Defaults are now `openai/gpt-oss-120b` and `openai/gpt-oss-20b` with `reasoning_effort=low` (reasoning tokens count toward `max_tokens`; content arrives without reasoning). Check `client.models.list()` when Groq errors with `model_not_found`.
+- **Cloudinary blocks public delivery of PDFs on new accounts (401 on `res.cloudinary.com`).** Ingestion downloads now use `signed_download_url()` (API host, signed, 10-minute expiry), which works regardless. Students' PDF viewer loads the public `file_url`; *Allow delivery of PDF and ZIP files* was enabled in the Cloudinary console on 2026-12-07. Moving the viewer to signed URLs would make materials private (limitation 4).
+- **Pinecone:** the app needs a **standard dense** index (384, cosine); document-schema (integrated) indexes reject vector upserts with a 400. `beenz` was such an index (empty), so on 2026-12-07, with the owner's approval, it was deleted and recreated as dense 384/cosine (aws us-east-1). The Pinecone project is shared with other projects (`disal*`, `machine-learning`) and is at the starter limit of 5 serverless indexes. Don't touch the other projects' indexes.
+- **gpt-oss cites as `【1】`.** `llm_service._normalize` maps the brackets to `[1]` per character (safe across streamed tokens); without it, citations aren't clickable and the sources list comes back empty.
+- **Local venv is Python 3.14 on Intel macOS:** `onnxruntime` and `fastembed` have no wheels, so local embedding models aren't an option there (Docker uses 3.12).
+
+- **nginx `add_header` inheritance:** a `location` that sets any `add_header` drops all server-level ones. The security headers are therefore repeated in each location in `frontend/nginx.conf`.
+- **Name shadowing in routers:** the admin endpoint function is called `change_role`, so the service is imported as `apply_role_change`. Importing it under its own name made the endpoint call itself (caught by tests).
+- **fpdf2:** `multi_cell` leaves the cursor at the right margin by default; always pass `new_x="LMARGIN", new_y="NEXT"`. Core fonts are Latin-1 only (`seed/pdf.py` maps smart quotes and arrows). A segment written with `write()` that starts with a word too long for the line is split mid-word, so `_write_segment` wraps first.
+- **Vite 8 / Rolldown:** vendor chunks are configured with `build.rolldownOptions.output.codeSplitting.groups` (`manualChunks` is deprecated). The main entry chunk went from 517 KB to about 35 KB; Clerk is its own chunk of about 350 KB.
 
 - **Clerk v6:** `afterSignOutUrl` belongs on `<ClerkProvider>`, not `<UserButton>` (the old code failed to compile).
 - **FastAPI 0.165+:** `app.routes` holds `_IncludedRouter` objects without `.path`. List endpoints from `app.openapi()["paths"]` instead.
@@ -145,5 +164,7 @@ Roughly in priority order:
 cd backend && venv/bin/ruff check app tests && venv/bin/ruff format --check app tests && venv/bin/python -m pytest -q
 cd frontend && npm run lint && npm run build
 ```
+
+Seed content check: `python -m app.cli seed-pdfs /tmp/seed` renders every PDF without touching the DB; `tests/test_lecturer.py` asserts each one extracts cleanly.
 
 When adding an endpoint, add a test in `backend/tests/test_api.py`. Use the `fake_ai` and `fake_storage` fixtures and the auth tokens `student-token`, `student2-token`, `lecturer-token`, `lecturer2-token` and `admin-token`. Always cover the "wrong user gets 403/404" case.

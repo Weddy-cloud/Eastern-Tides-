@@ -116,3 +116,63 @@ def test_rate_limiter_blocks_after_limit():
     results = asyncio.run(go())
     assert results[:3] == [0, 0, 0]
     assert results[3] > 0
+
+
+# ------------------------------------------------------------------ embeddings
+
+
+def test_embeddings_use_passage_and_query_types(monkeypatch):
+    from app.config import settings
+    from app.services import embedding_service
+
+    calls = []
+
+    def fake(texts, input_type):
+        calls.append((len(texts), input_type))
+        return [[0.1] * settings.embedding_dimension for _ in texts]
+
+    monkeypatch.setitem(embedding_service._PROVIDERS, "pinecone", fake)
+    monkeypatch.setattr(settings, "embedding_provider", "pinecone")
+    assert len(asyncio.run(embedding_service.generate_embeddings(["a", "b"]))) == 2
+    assert len(asyncio.run(embedding_service.embed_one("q"))) == settings.embedding_dimension
+    assert calls == [(2, "passage"), (1, "query")]
+
+
+def test_embeddings_do_not_retry_permanent_errors(monkeypatch):
+    from app.config import settings
+    from app.core.errors import ExternalServiceError
+    from app.services import embedding_service
+
+    attempts = []
+
+    def out_of_credits(texts, input_type):
+        attempts.append(1)
+        raise RuntimeError("Client error '402 Payment Required'")
+
+    def wrong_size(texts, input_type):
+        return [[0.1] * 7 for _ in texts]
+
+    monkeypatch.setattr(settings, "embedding_provider", "pinecone")
+    monkeypatch.setitem(embedding_service._PROVIDERS, "pinecone", out_of_credits)
+    with pytest.raises(ExternalServiceError):
+        asyncio.run(embedding_service.generate_embeddings(["a"]))
+    assert len(attempts) == 1
+
+    monkeypatch.setitem(embedding_service._PROVIDERS, "pinecone", wrong_size)
+    with pytest.raises(ExternalServiceError, match="dimensions"):
+        asyncio.run(embedding_service.generate_embeddings(["a"]))
+
+
+def test_signed_download_url_uses_api_host():
+    from app.services.cloudinary_service import signed_download_url
+
+    url = signed_download_url("eastern-tides/c1/m1.pdf")
+    assert url.startswith("https://api.cloudinary.com/v1_1/")
+    assert "raw/download" in url and "signature=" in url and "expires_at=" in url
+
+
+def test_llm_normalizes_fullwidth_citations():
+    from app.services.llm_service import _normalize
+
+    assert _normalize("AWS patches it【1】 and 【2】.") == "AWS patches it[1] and [2]."
+    assert _normalize("【") + _normalize("3") + _normalize("】") == "[3]"

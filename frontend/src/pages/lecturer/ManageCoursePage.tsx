@@ -45,7 +45,7 @@ export default function ManageCoursePage() {
   return (
     <div>
       <PageHeader
-        back={{ to: "/teach", label: "My courses" }}
+        back={{ to: "/lecturer/courses", label: "My courses" }}
         eyebrow={
           <span className="flex items-center gap-3">
             <CourseCode code={course.code} />

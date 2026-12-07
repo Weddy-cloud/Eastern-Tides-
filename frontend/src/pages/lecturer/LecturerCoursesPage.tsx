@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../../api/client";
 import { createCourse, getCourses } from "../../api/courses";
 import CourseRow from "../../components/course/CourseRow";
@@ -13,8 +13,17 @@ import PageHeader from "../../components/ui/PageHeader";
 import { SkeletonRows } from "../../components/ui/Skeleton";
 import { useToast } from "../../components/ui/Toast";
 
-export default function TeachHomePage() {
-  const [creating, setCreating] = useState(false);
+export default function LecturerCoursesPage() {
+  const [params, setParams] = useSearchParams();
+  // `?new=1` (from the overview) opens the create dialog straight away.
+  const [creating, setCreatingState] = useState(() => params.get("new") === "1");
+  const setCreating = (open: boolean) => {
+    setCreatingState(open);
+    if (!open && params.has("new")) {
+      params.delete("new");
+      setParams(params, { replace: true });
+    }
+  };
   const [showArchived, setShowArchived] = useState(false);
   const qc = useQueryClient();
   const toast = useToast();
@@ -30,7 +39,7 @@ export default function TeachHomePage() {
     onSuccess: (course) => {
       qc.invalidateQueries({ queryKey: ["courses"] });
       toast.success(`${course.code} created. Upload your first materials.`);
-      navigate(`/teach/courses/${course.id}`);
+      navigate(`/lecturer/courses/${course.id}`);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -38,7 +47,7 @@ export default function TeachHomePage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Teaching"
+        eyebrow="Lecturer portal"
         title="My courses"
         description="Upload materials, answer what the assistant couldn't, and see where students are stuck."
         actions={
@@ -62,7 +71,7 @@ export default function TeachHomePage() {
       ) : (
         <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
           {data.items.map((c) => (
-            <CourseRow key={c.id} course={c} to={`/teach/courses/${c.id}`} />
+            <CourseRow key={c.id} course={c} to={`/lecturer/courses/${c.id}`} />
           ))}
         </div>
       )}

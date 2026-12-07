@@ -7,6 +7,7 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.config import settings
 from app.services.chunking_service import chunk_pages
+from app.services.cloudinary_service import signed_download_url
 from app.services.embedding_service import generate_embeddings
 from app.services.notification_service import notify_course_students
 from app.services.pdf_service import PdfError, extract_pages
@@ -64,8 +65,10 @@ async def ingest_material(
         await _set_status(db, mat_oid, "processing", index_error=None)
         try:
             if pdf_bytes is None:
+                public_id = material.get("cloudinary_public_id")
+                url = signed_download_url(public_id) if public_id else material["file_url"]
                 async with httpx.AsyncClient(timeout=120, follow_redirects=True) as client:
-                    resp = await client.get(material["file_url"])
+                    resp = await client.get(url)
                     resp.raise_for_status()
                     pdf_bytes = resp.content
 

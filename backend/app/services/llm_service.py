@@ -12,6 +12,23 @@ logger = logging.getLogger(__name__)
 _client: AsyncGroq | None = None
 
 
+_REASONING_PREFIXES = ("openai/gpt-oss", "qwen/qwen3")
+
+# gpt-oss models cite as 【1】; the app parses [1]. Per-character mapping also works
+# when a citation is split across streamed tokens.
+_CITATION_BRACKETS = str.maketrans({"\u3010": "[", "\u3011": "]"})
+
+
+def _normalize(text: str) -> str:
+    return text.translate(_CITATION_BRACKETS)
+
+
+def _reasoning_kwargs(model: str) -> dict:
+    if settings.llm_reasoning_effort and model.startswith(_REASONING_PREFIXES):
+        return {"reasoning_effort": settings.llm_reasoning_effort}
+    return {}
+
+
 def _get_client() -> AsyncGroq:
     global _client
     if _client is None:
@@ -27,11 +44,13 @@ async def complete(
     max_tokens: int | None = None,
     json_mode: bool = False,
 ) -> str:
+    model = model or settings.llm_model
     kwargs: dict = {
-        "model": model or settings.llm_model,
+        "model": model,
         "messages": messages,
         "temperature": settings.llm_temperature if temperature is None else temperature,
         "max_tokens": max_tokens or settings.llm_max_tokens,
+        **_reasoning_kwargs(model),
     }
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
@@ -39,7 +58,7 @@ async def complete(
         completion = await _get_client().chat.completions.create(**kwargs)
     except Exception as e:
         raise ExternalServiceError("llm", str(e))
-    return completion.choices[0].message.content or ""
+    return _normalize(completion.choices[0].message.content or "")
 
 
 async def complete_json(messages: list[dict], **kwargs) -> dict:
@@ -61,13 +80,15 @@ async def stream(
     temperature: float | None = None,
     max_tokens: int | None = None,
 ) -> AsyncIterator[str]:
+    model = model or settings.llm_model
     try:
         response = await _get_client().chat.completions.create(
-            model=model or settings.llm_model,
+            model=model,
             messages=messages,
             temperature=settings.llm_temperature if temperature is None else temperature,
             max_tokens=max_tokens or settings.llm_max_tokens,
             stream=True,
+            **_reasoning_kwargs(model),
         )
     except Exception as e:
         raise ExternalServiceError("llm", str(e))
@@ -77,6 +98,6 @@ async def stream(
                 continue
             delta = chunk.choices[0].delta.content
             if delta:
-                yield delta
+                yield _normalize(delta)
     except Exception as e:
         raise ExternalServiceError("llm", str(e))
