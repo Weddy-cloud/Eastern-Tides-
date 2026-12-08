@@ -2,15 +2,7 @@ import { useState } from "react";
 import type { CreateCoursePayload, Semester } from "../../types/course";
 import Button from "../ui/Button";
 import { Field, Input, Select, Textarea } from "../ui/Field";
-
-export const EMPTY_COURSE: CreateCoursePayload = {
-  code: "",
-  title: "",
-  description: "",
-  department: "",
-  level: 100,
-  semester: "First",
-};
+import { EMPTY_COURSE } from "../../lib/course";
 
 export default function CourseForm({
   initial = EMPTY_COURSE,

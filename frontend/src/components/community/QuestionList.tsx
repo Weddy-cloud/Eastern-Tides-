@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, GraduationCap, Lock, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { getQuestions } from "../../api/discussions";
 import { useDebounced } from "../../hooks/useDebounced";
 import { cn, pluralize, timeAgo } from "../../lib/utils";
@@ -11,12 +11,7 @@ import EmptyState from "../ui/EmptyState";
 import Pagination from "../ui/Pagination";
 import { SkeletonRows } from "../ui/Skeleton";
 import { TagChip } from "./TagInput";
-
-/** Community pages live under /community, or /lecturer/community inside the lecturer portal. */
-export function useCommunityBase() {
-  const { pathname } = useLocation();
-  return pathname.startsWith("/lecturer") ? "/lecturer/community" : "/community";
-}
+import { useCommunityBase } from "../../hooks/useCommunityBase";
 
 const SORTS: { id: DiscussionSort; label: string }[] = [
   { id: "active", label: "Active" },
@@ -30,7 +25,7 @@ function Stat({ value, label, tone }: { value: number; label: string; tone?: "ac
     <div
       className={cn(
         "flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs sm:justify-end",
-        tone === "accepted" && "bg-ok text-white",
+        tone === "accepted" && "bg-ok text-on-accent",
         tone === "answered" && "border border-ok text-ok",
         !tone && "text-muted",
       )}

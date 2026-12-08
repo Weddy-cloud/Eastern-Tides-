@@ -425,3 +425,12 @@ def test_quiz_hides_answers_until_submitted(client, make_course, db, monkeypatch
 
     progress = client.get("/api/v1/me/progress", headers=auth("student-token")).json()
     assert progress["quizzes_taken"] == 1 and progress["average_score_pct"] == 50.0
+    # Study activity: today shows the quiz, and the 50% score puts the material on the revisit list.
+    assert len(progress["activity"]) == 84 and progress["activity"][-1]["quizzes"] == 1
+    assert progress["current_streak"] == 1 and progress["active_days"] == 1
+    assert progress["to_revisit"][0]["material_id"] == material_id
+    assert progress["to_revisit"][0]["score_pct"] == 50.0 and progress["to_revisit"][0]["course_code"]
+    assert client.get("/api/v1/me/progress", params={"tz_offset": 9999}, headers=auth("student-token")).status_code == 422
+    # Another student's progress is empty.
+    other = client.get("/api/v1/me/progress", headers=auth("student2-token")).json()
+    assert other["active_days"] == 0 and other["to_revisit"] == []

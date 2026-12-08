@@ -9,16 +9,20 @@ import {
   Menu,
   MessagesSquare,
   Presentation,
+  Search,
   ShieldCheck,
   UserRound,
   X,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { STAFF_HOME, isStaff, useCurrentUser } from "../../hooks/useCurrentUser";
+import { MOD_KEY, openCommandPalette } from "../../lib/commands";
 import { cn } from "../../lib/utils";
+import CommandCenter from "../command/CommandCenter";
 import Logo from "./Logo";
 import NotificationBell from "./NotificationBell";
+import ThemeToggle from "./ThemeToggle";
 
 export type ShellVariant = "student" | "lecturer";
 
@@ -113,14 +117,29 @@ function LecturerNav({ admin }: { admin: boolean }) {
   );
 }
 
+function SearchButton() {
+  return (
+    <button
+      type="button"
+      onClick={openCommandPalette}
+      className="mx-3 mt-1 flex h-8 items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-left text-[0.8125rem] text-muted transition-colors hover:border-line-strong hover:text-ink"
+    >
+      <Search className="h-3.5 w-3.5" aria-hidden />
+      <span className="flex-1">Search…</span>
+      <kbd className="font-mono text-[0.625rem] tracking-wide">{MOD_KEY} K</kbd>
+    </button>
+  );
+}
+
 function SidebarContent({ variant }: { variant: ShellVariant }) {
   const { data: user } = useCurrentUser();
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ");
   const admin = user?.role === "admin";
 
   return (
-    <div className="flex h-full flex-col">
-      <nav className="flex-1 overflow-y-auto px-3 pt-2">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <SearchButton />
+      <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pt-2">
         {variant === "lecturer" ? <LecturerNav admin={admin} /> : <StudentNav staff={isStaff(user)} admin={admin} />}
 
         <SectionLabel>You</SectionLabel>
@@ -133,13 +152,14 @@ function SidebarContent({ variant }: { variant: ShellVariant }) {
 
       <div className="flex items-center gap-3 border-t border-line px-4 py-3">
         <UserButton />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{name || user?.email || "…"}</p>
           <p className="flex items-center gap-1 text-xs text-muted capitalize">
             {user?.role === "student" && <GraduationCap className="h-3 w-3" />}
             {user?.role ?? ""}
           </p>
         </div>
+        <ThemeToggle />
       </div>
     </div>
   );
@@ -148,7 +168,7 @@ function SidebarContent({ variant }: { variant: ShellVariant }) {
 function PortalTag({ variant }: { variant: ShellVariant }) {
   if (variant !== "lecturer") return null;
   return (
-    <span className="rounded-sm bg-tide px-1.5 py-0.5 font-mono text-[0.625rem] font-medium tracking-wider text-white uppercase">
+    <span className="rounded-sm bg-tide px-1.5 py-0.5 font-mono text-[0.625rem] font-medium tracking-wider text-on-accent uppercase">
       Lecturer
     </span>
   );
@@ -161,10 +181,23 @@ export default function AppShell({ variant = "student" }: { variant?: ShellVaria
   const mobileOpen = openOn === location.pathname;
   const setMobileOpen = (open: boolean) => setOpenOn(open ? location.pathname : null);
   const home = variant === "lecturer" ? STAFF_HOME : "/dashboard";
-  const sidebarTone = variant === "lecturer" ? "bg-tide-soft/70 border-t-2 border-t-tide" : "bg-[#f2efe7]";
+  const sidebarTone = variant === "lecturer" ? "bg-tide-soft/70 border-t-2 border-t-tide" : "bg-sidebar";
+
+  // New page, new scroll position (tab and filter changes only touch the query string, so they keep it).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   return (
     <div className="min-h-screen">
+      <a
+        href="#main"
+        className="sr-only z-[200] rounded-md bg-ink px-3 py-2 text-sm text-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        Skip to content
+      </a>
+      <CommandCenter variant={variant} />
+
       {/* Desktop sidebar */}
       <aside className={cn("fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line lg:flex", sidebarTone)}>
         <div className="flex h-14 items-center justify-between px-4">
@@ -184,6 +217,13 @@ export default function AppShell({ variant = "student" }: { variant?: ShellVaria
           <PortalTag variant={variant} />
         </div>
         <div className="flex items-center gap-1">
+          <button
+            onClick={openCommandPalette}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-ink/5"
+            aria-label="Search"
+          >
+            <Search className="h-[1.125rem] w-[1.125rem]" />
+          </button>
           <NotificationBell align="right" />
           <button
             onClick={() => setMobileOpen(true)}
@@ -196,7 +236,7 @@ export default function AppShell({ variant = "student" }: { variant?: ShellVaria
       </header>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu" onKeyDown={(e) => e.key === "Escape" && setMobileOpen(false)}>
           <div className="absolute inset-0 animate-fade-in bg-ink/40" onClick={() => setMobileOpen(false)} />
           <div className={cn("absolute inset-y-0 right-0 flex w-72 animate-slide-in flex-col", sidebarTone)}>
             <div className="flex h-14 items-center justify-end px-3">
@@ -213,7 +253,7 @@ export default function AppShell({ variant = "student" }: { variant?: ShellVaria
         </div>
       )}
 
-      <main className="lg:pl-60">
+      <main id="main" tabIndex={-1} className="outline-none lg:pl-60">
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 lg:py-10">
           <Outlet />
         </div>

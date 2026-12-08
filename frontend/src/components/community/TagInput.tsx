@@ -1,22 +1,15 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { cn } from "../../lib/utils";
+import { normalizeTag } from "../../lib/community";
 
 export const MAX_TAGS = 5;
 
-export function normalizeTag(raw: string) {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9+#.-]+/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "")
-    .slice(0, 24);
-}
 
 export function TagChip({ tag, onClick, active }: { tag: string; onClick?: () => void; active?: boolean }) {
   const cls = cn(
     "inline-flex items-center rounded-sm px-1.5 py-0.5 font-mono text-[0.6875rem] transition-colors",
-    active ? "bg-tide text-white" : "bg-tide-soft text-tide-ink",
+    active ? "bg-tide text-on-accent" : "bg-tide-soft text-tide-ink",
     onClick && !active && "hover:bg-tide/15",
   );
   return onClick ? (

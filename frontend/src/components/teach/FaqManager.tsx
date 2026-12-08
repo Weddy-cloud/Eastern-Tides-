@@ -5,11 +5,12 @@ import { errorMessage } from "../../api/client";
 import { createFaq, deleteFaq, getFaqs, updateFaq } from "../../api/community";
 import type { Faq } from "../../types/community";
 import Button, { IconButton } from "../ui/Button";
-import { Dialog, useConfirm } from "../ui/Dialog";
+import { Dialog } from "../ui/Dialog";
 import { Field, Input, Textarea } from "../ui/Field";
 import EmptyState from "../ui/EmptyState";
 import { SkeletonRows } from "../ui/Skeleton";
-import { useToast } from "../ui/Toast";
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
 
 export default function FaqManager({ courseId }: { courseId: string }) {
   const qc = useQueryClient();

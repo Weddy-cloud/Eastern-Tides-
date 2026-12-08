@@ -29,16 +29,20 @@ import QuizBuilderDialog from "../components/course/QuizBuilderDialog";
 import StudyGuideDialog from "../components/course/StudyGuideDialog";
 import { CourseCode } from "../components/ui/Badge";
 import Button, { ButtonLink } from "../components/ui/Button";
-import { useConfirm } from "../components/ui/Dialog";
+
 import EmptyState from "../components/ui/EmptyState";
 import PageHeader from "../components/ui/PageHeader";
 import { PageSpinner } from "../components/ui/Spinner";
-import Tabs, { useTabParam, type TabDef } from "../components/ui/Tabs";
-import { useToast } from "../components/ui/Toast";
+import Tabs, { type TabDef } from "../components/ui/Tabs";
+
 import { isStaff, useCurrentUser } from "../hooks/useCurrentUser";
 import { pluralize } from "../lib/utils";
 import type { Material } from "../types/material";
 import NotFoundPage from "./NotFoundPage";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useToast } from "../hooks/useToast";
+import { useConfirm } from "../hooks/useConfirm";
+import { useTabParam } from "../hooks/useTabParam";
 
 type Tab = "lessons" | "materials" | "ask" | "assignment" | "discussions" | "faq" | "announcements";
 
@@ -53,6 +57,7 @@ export default function CourseDetailPage() {
   const [quizOpen, setQuizOpen] = useState(false);
 
   const courseQ = useQuery({ queryKey: ["course", courseId], queryFn: () => getCourse(courseId) });
+  useDocumentTitle(courseQ.data ? `${courseQ.data.code} · ${courseQ.data.title}` : null);
   const materialsQ = useQuery({
     queryKey: ["materials", courseId],
     queryFn: () => getMaterials(courseId),

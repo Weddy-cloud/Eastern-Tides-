@@ -1,22 +1,33 @@
+# Rendered at container start by the nginx image's envsubst step (/etc/nginx/templates).
+# Only variables defined in the environment are substituted, so nginx's own $uri etc. are safe.
+# Defaults for the CSP_* variables are set in the Dockerfile.
+
+# Content Security Policy. Clerk needs its Frontend API host (scripts, API calls) and Cloudflare
+# Turnstile (bot protection on sign-up); Cloudinary serves PDFs into the source-viewer iframe.
+map $host $content_security_policy {
+    default "default-src 'self'; script-src 'self' ${CSP_CLERK_ORIGIN} https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://img.clerk.com https://res.cloudinary.com; connect-src 'self' ${CSP_CLERK_ORIGIN} https://clerk-telemetry.com ${CSP_API_ORIGIN}; frame-src https://res.cloudinary.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+}
+
 server {
     listen 80;
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
+    server_tokens off;
 
     gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
     gzip_types text/css application/javascript application/json image/svg+xml;
 
     # nginx drops server-level add_header directives in any location that sets its own,
-    # so the security headers are repeated in each location below.
-    add_header X-Content-Type-Options nosniff always;
-    add_header Referrer-Policy strict-origin-when-cross-origin always;
-    add_header X-Frame-Options DENY always;
+    # so every location includes the full set of security headers.
 
     # Fingerprinted build assets never change.
     location /assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        add_header Content-Security-Policy $content_security_policy always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header X-Frame-Options DENY always;
@@ -40,6 +51,7 @@ server {
     # SPA routing: the HTML shell must not be cached so deploys take effect.
     location / {
         add_header Cache-Control "no-cache";
+        add_header Content-Security-Policy $content_security_policy always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header X-Frame-Options DENY always;

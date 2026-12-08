@@ -36,9 +36,31 @@ export interface QuizHistoryItem {
   created_at: string;
 }
 
+export interface ActivityDay {
+  /** Local calendar day, YYYY-MM-DD. */
+  date: string;
+  questions: number;
+  quizzes: number;
+}
+
+export interface RevisitItem {
+  material_id: string;
+  course_id: string;
+  course_code: string;
+  material_title: string;
+  quiz_id: string;
+  score_pct: number;
+}
+
 export interface StudentProgress {
   quizzes_taken: number;
   average_score_pct: number | null;
   questions_asked: number;
   recent_quizzes: QuizHistoryItem[];
+  /** The last 12 weeks, oldest first, ending today. */
+  activity: ActivityDay[];
+  active_days: number;
+  current_streak: number;
+  longest_streak: number;
+  to_revisit: RevisitItem[];
 }

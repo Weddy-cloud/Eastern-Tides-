@@ -1,6 +1,7 @@
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { ToastContext, type ToastApi } from "../../hooks/useToast";
 
 type ToastKind = "success" | "error" | "info";
 interface ToastItem {
@@ -9,13 +10,6 @@ interface ToastItem {
   message: string;
 }
 
-interface ToastApi {
-  success: (message: string) => void;
-  error: (message: string) => void;
-  info: (message: string) => void;
-}
-
-const ToastContext = createContext<ToastApi | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -58,9 +52,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             )}
           >
             {t.kind === "error" ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#f2a49b]" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-bad-inverse" />
             ) : (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#9fd3b3]" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok-inverse" />
             )}
             <span className="flex-1 leading-snug">{t.message}</span>
             <button onClick={() => dismiss(t.id)} className="text-paper/60 hover:text-paper" aria-label="Dismiss">
@@ -71,10 +65,4 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastContext.Provider>
   );
-}
-
-export function useToast(): ToastApi {
-  const ctx = useContext(ToastContext);
-  if (!ctx) throw new Error("useToast must be used inside ToastProvider");
-  return ctx;
 }

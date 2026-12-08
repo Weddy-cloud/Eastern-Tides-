@@ -8,8 +8,9 @@ import type { DraftSummary } from "../../types/content";
 import { MATERIAL_TYPE_LABELS } from "../../types/material";
 import Badge from "../ui/Badge";
 import { ButtonLink, IconButton } from "../ui/Button";
-import { useConfirm } from "../ui/Dialog";
-import { useToast } from "../ui/Toast";
+
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
 
 function DraftStatus({ d }: { d: DraftSummary }) {
   if (d.status === "review")
@@ -55,7 +56,7 @@ export default function DraftsPanel({ courseId }: { courseId: string }) {
     <section>
       <div className="mb-3 flex items-baseline justify-between">
         <h3 className="font-sans text-sm font-semibold">Waiting for your review ({drafts.length})</h3>
-        {ready > 0 && <span className="text-xs text-[#8a4b0f]">Students can't see these until you approve them</span>}
+        {ready > 0 && <span className="text-xs text-sun-ink">Students can't see these until you approve them</span>}
       </div>
       <ul className="divide-y divide-line overflow-hidden rounded-lg border border-sun/40 bg-surface">
         {drafts.map((d) => {

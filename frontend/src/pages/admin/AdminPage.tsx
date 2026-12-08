@@ -5,17 +5,21 @@ import { errorMessage } from "../../api/client";
 import { getAuditLogs, getPlatformStats, getUsers, setUserRole, setUserSuspended } from "../../api/users";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import { useConfirm } from "../../components/ui/Dialog";
+
 import { Select } from "../../components/ui/Field";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination from "../../components/ui/Pagination";
 import { SkeletonRows } from "../../components/ui/Skeleton";
-import Tabs, { useTabParam, type TabDef } from "../../components/ui/Tabs";
-import { useToast } from "../../components/ui/Toast";
+import Tabs, { type TabDef } from "../../components/ui/Tabs";
+
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { useDebounced } from "../../hooks/useDebounced";
 import { timeAgo } from "../../lib/utils";
 import type { User, UserRole } from "../../types/user";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
+import { useTabParam } from "../../hooks/useTabParam";
 
 type Tab = "overview" | "users" | "audit";
 const TABS: TabDef<Tab>[] = [
@@ -191,6 +195,7 @@ function Audit() {
 }
 
 export default function AdminPage() {
+  useDocumentTitle("Platform admin");
   const [tab, setTab] = useTabParam(TABS, "overview");
   return (
     <div>

@@ -6,15 +6,18 @@ import { errorMessage } from "../../api/client";
 import { getCourses } from "../../api/courses";
 import { askQuestion, getPopularTags, getSimilarQuestions } from "../../api/discussions";
 import MarkdownEditor from "../../components/community/MarkdownEditor";
-import { useCommunityBase } from "../../components/community/QuestionList";
+
 import TagInput from "../../components/community/TagInput";
 import Button from "../../components/ui/Button";
 import { Field, Input, Select } from "../../components/ui/Field";
 import PageHeader from "../../components/ui/PageHeader";
-import { useToast } from "../../components/ui/Toast";
+
 import { useDebounced } from "../../hooks/useDebounced";
 import { isStaff, useCurrentUser } from "../../hooks/useCurrentUser";
 import { pluralize } from "../../lib/utils";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { useToast } from "../../hooks/useToast";
+import { useCommunityBase } from "../../hooks/useCommunityBase";
 
 const TITLE_MIN = 10;
 const BODY_MIN = 20;
@@ -31,7 +34,7 @@ function SimilarQuestions({ title, courseId }: { title: string; courseId: string
   if (!data?.length) return null;
   return (
     <div className="rounded-md border border-sun/40 bg-sun-soft/50 px-4 py-3">
-      <p className="text-[0.8125rem] font-medium text-[#8a4b0f]">These may already answer your question</p>
+      <p className="text-[0.8125rem] font-medium text-sun-ink">These may already answer your question</p>
       <ul className="mt-2 space-y-1.5">
         {data.map((s) => (
           <li key={s.id} className="flex items-start gap-2 text-sm">
@@ -52,6 +55,7 @@ function SimilarQuestions({ title, courseId }: { title: string; courseId: string
 }
 
 export default function AskQuestionPage() {
+  useDocumentTitle("Ask a question");
   const base = useCommunityBase();
   const navigate = useNavigate();
   const [params] = useSearchParams();

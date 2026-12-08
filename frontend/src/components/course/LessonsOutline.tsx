@@ -7,9 +7,7 @@ import { MATERIAL_TYPE_LABELS } from "../../types/material";
 import Badge from "../ui/Badge";
 import EmptyState from "../ui/EmptyState";
 import { SkeletonRows } from "../ui/Skeleton";
-
-export const lessonUrl = (courseId: string, materialId: string, sectionId?: string) =>
-  `/courses/${courseId}/lessons/${materialId}${sectionId ? `#section-${sectionId}` : ""}`;
+import { lessonUrl } from "../../lib/urls";
 
 /** The course's approved content, week by week. Students read it in the lesson reader. */
 export default function LessonsOutline({ courseId }: { courseId: string }) {

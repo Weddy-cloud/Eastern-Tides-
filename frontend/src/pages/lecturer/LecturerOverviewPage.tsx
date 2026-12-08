@@ -11,6 +11,7 @@ import Stat from "../../components/ui/Stat";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 import { pluralize } from "../../lib/utils";
 import type { LecturerCourseSummary } from "../../types/lecturer";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 const manage = (id: string, tab?: string) => `/lecturer/courses/${id}${tab ? `?tab=${tab}` : ""}`;
 
@@ -61,6 +62,7 @@ function CourseLine({ c }: { c: LecturerCourseSummary }) {
 }
 
 export default function LecturerOverviewPage() {
+  useDocumentTitle("Lecturer portal");
   const { data: user } = useCurrentUser();
   const { data, isLoading } = useQuery({
     queryKey: ["lecturer-overview"],

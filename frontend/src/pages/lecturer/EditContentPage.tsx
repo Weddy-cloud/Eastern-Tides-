@@ -4,15 +4,19 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { errorMessage } from "../../api/client";
 import { getMaterialContent, updateMaterialContent } from "../../api/content";
-import ContentEditor, { contentProblems, fromEditable, toEditable, type EditableContent } from "../../components/teach/ContentEditor";
+import ContentEditor from "../../components/teach/ContentEditor";
 import Button, { ButtonLink } from "../../components/ui/Button";
-import { useConfirm } from "../../components/ui/Dialog";
+
 import PageHeader from "../../components/ui/PageHeader";
 import { PageSpinner } from "../../components/ui/Spinner";
-import { useToast } from "../../components/ui/Toast";
+
 import { formatDate } from "../../lib/utils";
 import type { MaterialContent } from "../../types/content";
 import NotFoundPage from "../NotFoundPage";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
+import { contentProblems, fromEditable, toEditable, type EditableContent } from "../../lib/content";
 
 function Editor({ material, courseId }: { material: MaterialContent; courseId: string }) {
   const qc = useQueryClient();
@@ -98,6 +102,7 @@ export default function EditContentPage() {
     queryFn: () => getMaterialContent(materialId),
     refetchOnWindowFocus: false,
   });
+  useDocumentTitle(data ? `Edit: ${data.title}` : null);
   if (isLoading) return <PageSpinner />;
   if (!data) return <NotFoundPage embedded />;
   return (

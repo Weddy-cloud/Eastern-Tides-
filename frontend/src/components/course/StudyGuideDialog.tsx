@@ -4,9 +4,10 @@ import { getMaterialSummary } from "../../api/materials";
 import { errorMessage } from "../../api/client";
 import { cn } from "../../lib/utils";
 import type { Material } from "../../types/material";
-import { useOpenSource } from "../sources/SourceViewer";
+
 import { Dialog } from "../ui/Dialog";
 import Skeleton from "../ui/Skeleton";
+import { useOpenSource } from "../../hooks/useOpenSource";
 
 function PageRef({ material, page }: { material: Material; page: number | null }) {
   const open = useOpenSource();
@@ -14,7 +15,7 @@ function PageRef({ material, page }: { material: Material; page: number | null }
   return (
     <button
       onClick={() => open({ url: material.file_url, page, title: material.title })}
-      className="ml-1 font-mono text-[0.6875rem] text-[#8a4b0f] hover:underline"
+      className="ml-1 font-mono text-[0.6875rem] text-sun-ink hover:underline"
     >
       p.{page}
     </button>

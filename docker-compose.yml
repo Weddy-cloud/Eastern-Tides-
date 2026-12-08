@@ -15,6 +15,9 @@ services:
       args:
         VITE_API_URL: ""
         VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:?set VITE_CLERK_PUBLISHABLE_KEY}
+    environment:
+      # Your Clerk Frontend API origin, for the Content Security Policy (production: https://clerk.<your-domain>).
+      CSP_CLERK_ORIGIN: ${CSP_CLERK_ORIGIN:-https://*.clerk.accounts.dev}
     depends_on:
       - backend
     ports:

@@ -9,7 +9,7 @@ import Button from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
 import { Textarea } from "../ui/Field";
 import { SkeletonRows } from "../ui/Skeleton";
-import { useToast } from "../ui/Toast";
+import { useToast } from "../../hooks/useToast";
 
 function ReviewCard({ item, courseId }: { item: ReviewItem; courseId: string }) {
   const [answer, setAnswer] = useState("");

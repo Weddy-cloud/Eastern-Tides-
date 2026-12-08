@@ -23,6 +23,10 @@ export async function submitQuiz(quizId: string, answers: (number | null)[]): Pr
 }
 
 export async function getProgress(courseId?: string): Promise<StudentProgress> {
-  const { data } = await apiClient.get("/me/progress", { params: courseId ? { course_id: courseId } : undefined });
+  // Minutes ahead of UTC, so days and streaks follow the student's own midnight.
+  const tz_offset = -new Date().getTimezoneOffset();
+  const { data } = await apiClient.get("/me/progress", {
+    params: { tz_offset, ...(courseId ? { course_id: courseId } : {}) },
+  });
   return data;
 }

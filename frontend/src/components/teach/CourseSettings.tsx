@@ -9,10 +9,12 @@ import { timeAgo } from "../../lib/utils";
 import type { Course } from "../../types/course";
 import Badge from "../ui/Badge";
 import Button, { IconButton } from "../ui/Button";
-import { useConfirm } from "../ui/Dialog";
+
 import { Input } from "../ui/Field";
-import { useToast } from "../ui/Toast";
+
 import CourseForm from "./CourseForm";
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
 
 function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (

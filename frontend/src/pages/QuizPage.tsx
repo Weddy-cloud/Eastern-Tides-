@@ -4,15 +4,18 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { getQuiz, submitQuiz } from "../api/study";
-import { useOpenSource } from "../components/sources/SourceViewer";
+
 import Badge from "../components/ui/Badge";
 import Button, { ButtonLink } from "../components/ui/Button";
 import PageHeader from "../components/ui/PageHeader";
 import { PageSpinner } from "../components/ui/Spinner";
-import { useToast } from "../components/ui/Toast";
+
 import { cn } from "../lib/utils";
 import type { Quiz } from "../types/study";
 import NotFoundPage from "./NotFoundPage";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useToast } from "../hooks/useToast";
+import { useOpenSource } from "../hooks/useOpenSource";
 
 const LETTERS = ["A", "B", "C", "D"];
 
@@ -31,6 +34,7 @@ export default function QuizPage() {
   const [answers, setAnswers] = useState<(number | null)[]>([]);
 
   const { data: quiz, isLoading } = useQuery({ queryKey: ["quiz", quizId], queryFn: () => getQuiz(quizId) });
+  useDocumentTitle(quiz ? `Quiz: ${quiz.material_title}` : null);
 
   const submit = useMutation({
     mutationFn: () => submitQuiz(quizId, quiz!.questions.map((_, i) => answers[i] ?? null)),
@@ -113,7 +117,7 @@ export default function QuizPage() {
                           <span
                             className={cn(
                               "flex h-5 w-5 shrink-0 items-center justify-center rounded-sm font-mono text-[0.6875rem]",
-                              isSelected && !quiz.submitted ? "bg-tide text-white" : "bg-ink/[0.06] text-ink-2",
+                              isSelected && !quiz.submitted ? "bg-tide text-on-accent" : "bg-ink/[0.06] text-ink-2",
                             )}
                           >
                             {isAnswer ? <Check className="h-3 w-3 text-ok" /> : isWrongPick ? <X className="h-3 w-3 text-bad" /> : LETTERS[j]}
@@ -130,7 +134,7 @@ export default function QuizPage() {
                         {q.page && (
                           <button
                             onClick={() => open({ url: quiz.file_url, page: q.page, title: quiz.material_title })}
-                            className="font-mono text-[0.6875rem] text-[#8a4b0f] hover:underline"
+                            className="font-mono text-[0.6875rem] text-sun-ink hover:underline"
                           >
                             See page {q.page}
                           </button>

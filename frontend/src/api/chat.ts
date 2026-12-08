@@ -5,6 +5,7 @@ import type {
   ChatSession,
   Citation,
 } from "../types/chat";
+import { createSseParser } from "../lib/sse";
 import apiClient, { API_URL, ApiError, getAuthToken } from "./client";
 
 export async function getChatHistory(
@@ -82,19 +83,8 @@ export async function streamQuestion(
     throw new ApiError(detail, res.status);
   }
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  const dispatch = (raw: string) => {
-    let event = "message";
-    const dataLines: string[] = [];
-    for (const line of raw.split("\n")) {
-      if (line.startsWith("event:")) event = line.slice(6).trim();
-      else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
-    }
-    if (!dataLines.length) return;
-    const data = JSON.parse(dataLines.join("\n"));
+  const parser = createSseParser(({ event, data: raw }) => {
+    const data = JSON.parse(raw);
     switch (event) {
       case "status":
         handlers.onStatus?.(data.stage);
@@ -111,18 +101,15 @@ export async function streamQuestion(
       case "error":
         throw new ApiError(data.detail || "The assistant failed to answer.", 503);
     }
-  };
+  });
 
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let boundary = buffer.indexOf("\n\n");
-    while (boundary !== -1) {
-      dispatch(buffer.slice(0, boundary));
-      buffer = buffer.slice(boundary + 2);
-      boundary = buffer.indexOf("\n\n");
-    }
+    parser.push(decoder.decode(value, { stream: true }));
   }
-  if (buffer.trim()) dispatch(buffer);
+  parser.push(decoder.decode());
+  parser.flush();
 }

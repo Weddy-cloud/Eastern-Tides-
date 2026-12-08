@@ -2,11 +2,12 @@ import { useAuth } from "@clerk/react";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import Logo from "../components/layout/Logo";
+import ThemeToggle from "../components/layout/ThemeToggle";
 import { ButtonLink } from "../components/ui/Button";
 
 function DemoAnswer() {
   return (
-    <div className="rounded-lg border border-line bg-surface shadow-[0_1px_0_#e3dfd4,0_24px_48px_-24px_rgba(22,24,29,0.18)]">
+    <div className="rounded-lg border border-line bg-surface shadow-[0_1px_0_var(--color-line),0_24px_48px_-24px_rgba(0,0,0,0.25)]">
       <div className="flex items-center gap-2 border-b border-line px-5 py-3">
         <span className="font-mono text-xs text-tide">CSC 201</span>
         <span className="text-xs text-muted">Data Structures · Ask</span>
@@ -24,11 +25,11 @@ function DemoAnswer() {
         <div className="border-t border-line pt-3">
           <p className="eyebrow mb-2">Sources</p>
           <p className="flex items-baseline gap-2 text-[0.8125rem] text-ink-2">
-            <span className="font-mono text-[0.6875rem] text-[#8a4b0f]">[1]</span> Lecture 4 — Linked Lists
+            <span className="font-mono text-[0.6875rem] text-sun-ink">[1]</span> Lecture 4 — Linked Lists
             <span className="ml-auto font-mono text-[0.6875rem] text-muted">p. 12</span>
           </p>
           <p className="flex items-baseline gap-2 text-[0.8125rem] text-ink-2">
-            <span className="font-mono text-[0.6875rem] text-[#8a4b0f]">[2]</span> Lecture 2 — Arrays
+            <span className="font-mono text-[0.6875rem] text-sun-ink">[2]</span> Lecture 2 — Arrays
             <span className="ml-auto font-mono text-[0.6875rem] text-muted">p. 7</span>
           </p>
         </div>
@@ -38,7 +39,7 @@ function DemoAnswer() {
 }
 
 function Cite({ n }: { n: number }) {
-  return <span className="mx-0.5 rounded-sm bg-sun-soft px-1 font-mono text-[0.6875rem] text-[#8a4b0f]">{n}</span>;
+  return <span className="mx-0.5 rounded-sm bg-sun-soft px-1 font-mono text-[0.6875rem] text-sun-ink">{n}</span>;
 }
 
 const POINTS = [
@@ -58,6 +59,7 @@ export default function LandingPage() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <Logo />
         <nav className="flex items-center gap-2">
+          <ThemeToggle className="mr-1 hidden sm:inline-flex" />
           <ButtonLink to="/sign-in" variant="ghost" size="sm">
             Sign in
           </ButtonLink>
@@ -91,7 +93,7 @@ export default function LandingPage() {
         <DemoAnswer />
       </section>
 
-      <section className="border-t border-line bg-[#f2efe7]">
+      <section className="border-t border-line bg-sidebar">
         <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-10 px-6 py-16 sm:grid-cols-2">
           {POINTS.map(([title, body], i) => (
             <div key={title} className="flex gap-5">

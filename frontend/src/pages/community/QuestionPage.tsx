@@ -15,22 +15,27 @@ import {
   voteAnswer,
   voteQuestion,
 } from "../../api/discussions";
-import AuthorLine, { isStaffAuthor } from "../../components/community/AuthorLine";
+import AuthorLine from "../../components/community/AuthorLine";
 import MarkdownEditor from "../../components/community/MarkdownEditor";
-import { useCommunityBase } from "../../components/community/QuestionList";
+
 import TagInput, { TagChip } from "../../components/community/TagInput";
 import VoteControl from "../../components/community/VoteControl";
 import { CourseCode } from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import { Dialog, useConfirm } from "../../components/ui/Dialog";
+import { Dialog } from "../../components/ui/Dialog";
 import { Field, Input, Textarea } from "../../components/ui/Field";
 import Markdown from "../../components/ui/Markdown";
 import PageHeader from "../../components/ui/PageHeader";
 import { PageSpinner } from "../../components/ui/Spinner";
-import { useToast } from "../../components/ui/Toast";
+
 import { cn, pluralize, timeAgo } from "../../lib/utils";
 import type { Answer, QuestionDetail } from "../../types/discussion";
 import NotFoundPage from "../NotFoundPage";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
+import { useCommunityBase } from "../../hooks/useCommunityBase";
+import { isStaffAuthor } from "../../lib/community";
 
 function ActionLink({ onClick, children, danger }: { onClick: () => void; children: React.ReactNode; danger?: boolean }) {
   return (
@@ -140,14 +145,14 @@ function AnswerItem({ a, q }: { a: Answer; q: QuestionDetail }) {
             aria-pressed={a.is_accepted}
             className={cn(
               "mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors",
-              a.is_accepted ? "border-ok bg-ok text-white" : "border-line-strong text-muted hover:border-ok hover:text-ok",
+              a.is_accepted ? "border-ok bg-ok text-on-accent" : "border-line-strong text-muted hover:border-ok hover:text-ok",
             )}
           >
             <Check className="h-4 w-4" strokeWidth={2.5} />
           </button>
         ) : (
           a.is_accepted && (
-            <span title="Accepted answer" className="mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-ok text-white">
+            <span title="Accepted answer" className="mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full bg-ok text-on-accent">
               <Check className="h-4 w-4" strokeWidth={2.5} />
             </span>
           )
@@ -305,6 +310,7 @@ export default function QuestionPage() {
   const [closing, setClosing] = useState(false);
 
   const { data: q, isLoading, error } = useQuery({ queryKey: ["question", questionId], queryFn: () => getQuestion(questionId) });
+  useDocumentTitle(q?.title);
 
   // Deep links from notifications point at a specific answer (#answer-<id>).
   useEffect(() => {

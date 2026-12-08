@@ -56,6 +56,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "chat_messages": [
         IndexModel([("user_id", ASCENDING), ("course_id", ASCENDING), ("created_at", DESCENDING)]),
+        # Study activity across all of a student's courses (/me/progress).
+        IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)]),
         IndexModel([("session_id", ASCENDING), ("created_at", DESCENDING)]),
         IndexModel([("course_id", ASCENDING), ("created_at", DESCENDING)]),
         IndexModel([("course_id", ASCENDING), ("needs_review", ASCENDING)]),

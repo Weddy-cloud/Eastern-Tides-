@@ -40,7 +40,7 @@ function DailyChart({ daily }: { daily: AnalyticsData["daily"] }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Questions per day, answered and unanswered">
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.left} x2={W - pad.right} y1={y(t)} y2={y(t)} stroke="#e3dfd4" strokeWidth={1} />
+            <line x1={pad.left} x2={W - pad.right} y1={y(t)} y2={y(t)} stroke="var(--color-line)" strokeWidth={1} />
             <text x={pad.left - 6} y={y(t) + 3} textAnchor="end" className="fill-muted font-mono text-[9px]">
               {t}
             </text>

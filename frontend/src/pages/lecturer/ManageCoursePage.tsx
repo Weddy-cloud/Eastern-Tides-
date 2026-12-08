@@ -16,15 +16,18 @@ import { CourseCode } from "../../components/ui/Badge";
 import { ButtonLink } from "../../components/ui/Button";
 import PageHeader from "../../components/ui/PageHeader";
 import { PageSpinner } from "../../components/ui/Spinner";
-import Tabs, { useTabParam, type TabDef } from "../../components/ui/Tabs";
+import Tabs, { type TabDef } from "../../components/ui/Tabs";
 import { pluralize } from "../../lib/utils";
 import NotFoundPage from "../NotFoundPage";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { useTabParam } from "../../hooks/useTabParam";
 
 type Tab = "materials" | "inbox" | "discussions" | "faq" | "announcements" | "insights" | "settings";
 
 export default function ManageCoursePage() {
   const { courseId = "" } = useParams();
   const courseQ = useQuery({ queryKey: ["course", courseId], queryFn: () => getCourse(courseId) });
+  useDocumentTitle(courseQ.data ? `Manage ${courseQ.data.code}` : null);
   const inboxQ = useQuery({
     queryKey: ["review", courseId],
     queryFn: () => getReviewInbox(courseId),

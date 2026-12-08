@@ -68,7 +68,7 @@ export default function ChatComposer({
             disabled={!text.trim()}
             className={cn(
               "inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors",
-              text.trim() ? "bg-tide text-white hover:bg-tide-hover" : "bg-ink/[0.06] text-muted",
+              text.trim() ? "bg-tide text-on-accent hover:bg-tide-hover" : "bg-ink/[0.06] text-muted",
             )}
             aria-label="Send"
           >

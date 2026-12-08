@@ -3,12 +3,14 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { cn, formatDate, formatFileSize } from "../../lib/utils";
 import { MATERIAL_TYPE_LABELS, type Material, type MaterialType } from "../../types/material";
-import { useOpenSource } from "../sources/SourceViewer";
+
 import Badge from "../ui/Badge";
 import { IconButton } from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
-import { lessonUrl } from "./LessonsOutline";
+
 import MaterialStatus from "./MaterialStatus";
+import { useOpenSource } from "../../hooks/useOpenSource";
+import { lessonUrl } from "../../lib/urls";
 
 const FILTERS: { label: string; value: MaterialType | "all" }[] = [
   { label: "All", value: "all" },

@@ -20,6 +20,16 @@
 
   --color-sun: #c9731f;
   --color-sun-soft: #f8ead9;
+  /* Text on sun-soft (citations, highlights); plain sun is too light for small text. */
+  --color-sun-ink: #8a4b0f;
+
+  /* Text and icons placed on a solid tide, sun, ok or bad fill. */
+  --color-on-accent: #ffffff;
+  /* Sidebar and band backgrounds, a step darker than paper. */
+  --color-sidebar: #f2efe7;
+  /* Status icons on inverted (ink) surfaces such as toasts. */
+  --color-ok-inverse: #9fd3b3;
+  --color-bad-inverse: #f2a49b;
 
   --color-ok: #2e7d4f;
   --color-ok-soft: #e3f1e8;
@@ -59,9 +69,50 @@
   }
 }
 
+/*
+ * Dark theme. Set by public/theme-init.js before first paint (no flash), then kept in sync by
+ * lib/theme.ts. Every utility reads these variables, so components need no dark: variants.
+ */
+:root[data-theme="dark"] {
+  --color-paper: #111315;
+  --color-surface: #181b1e;
+  --color-ink: #ecebe6;
+  --color-ink-2: #c5c7ca;
+  --color-muted: #9197a0;
+  --color-line: #2a2e33;
+  --color-line-strong: #3b4047;
+
+  --color-tide: #5cbfb4;
+  --color-tide-hover: #7ccfc5;
+  --color-tide-soft: #16302e;
+  --color-tide-ink: #a3e0d8;
+
+  --color-sun: #e39a4f;
+  --color-sun-soft: #3a2a18;
+  --color-sun-ink: #f2bd85;
+
+  --color-ok: #63c48b;
+  --color-ok-soft: #16291e;
+  --color-warn: #e6b450;
+  --color-warn-soft: #302612;
+  --color-bad: #f2837a;
+  --color-bad-soft: #3b1b19;
+
+  --color-primary: #5cbfb4;
+  --color-primary-dark: #7ccfc5;
+
+  --color-on-accent: #0c1413;
+  --color-sidebar: #15181a;
+  --color-ok-inverse: #2e7d4f;
+  --color-bad-inverse: #b3261e;
+}
+
 @layer base {
   html {
     color-scheme: light;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
   }
   body {
     @apply bg-paper font-sans text-ink antialiased;
@@ -80,6 +131,16 @@
   }
   ::selection {
     background: var(--color-sun-soft);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -177,4 +238,9 @@
 }
 .prose-lesson .prose-answer h4 {
   @apply mt-4 mb-1 font-sans text-sm font-semibold text-ink;
+}
+
+/* Code blocks stay dark in both themes. */
+:root[data-theme="dark"] .prose-answer pre {
+  @apply border border-line bg-[#0b0d0e] text-ink;
 }

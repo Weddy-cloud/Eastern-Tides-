@@ -4,20 +4,25 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ApiError, errorMessage } from "../../api/client";
 import { approveDraft, discardDraft, getDraft, regenerateDraft, saveDraft } from "../../api/content";
-import { useOpenSource } from "../../components/sources/SourceViewer";
-import ContentEditor, { contentProblems, fromEditable, toEditable, type EditableContent } from "../../components/teach/ContentEditor";
+
+import ContentEditor from "../../components/teach/ContentEditor";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import { useConfirm } from "../../components/ui/Dialog";
+
 import EmptyState from "../../components/ui/EmptyState";
 import { Field, Input, Select, Textarea } from "../../components/ui/Field";
 import PageHeader from "../../components/ui/PageHeader";
 import { PageSpinner } from "../../components/ui/Spinner";
-import { useToast } from "../../components/ui/Toast";
+
 import { formatFileSize, pluralize } from "../../lib/utils";
 import type { Draft } from "../../types/content";
 import { MATERIAL_TYPE_LABELS, type MaterialType } from "../../types/material";
 import NotFoundPage from "../NotFoundPage";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
+import { useOpenSource } from "../../hooks/useOpenSource";
+import { contentProblems, fromEditable, toEditable, type EditableContent } from "../../lib/content";
 
 interface Meta {
   title: string;
@@ -247,6 +252,7 @@ function Review({ draft }: { draft: Draft }) {
 }
 
 export default function DraftReviewPage() {
+  useDocumentTitle("Review upload");
   const { courseId = "", draftId = "" } = useParams();
   const qc = useQueryClient();
   const toast = useToast();

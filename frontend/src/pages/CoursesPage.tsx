@@ -9,10 +9,12 @@ import PageHeader from "../components/ui/PageHeader";
 import Pagination from "../components/ui/Pagination";
 import { SkeletonRows } from "../components/ui/Skeleton";
 import { useDebounced } from "../hooks/useDebounced";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 const PAGE_SIZE = 20;
 
 export default function CoursesPage() {
+  useDocumentTitle("Course catalogue");
   const [search, setSearch] = useState("");
   const [department, setDepartment] = useState("");
   const [level, setLevel] = useState<number | undefined>();

@@ -7,11 +7,14 @@ import Button from "../components/ui/Button";
 import { Field, Input, Select } from "../components/ui/Field";
 import PageHeader from "../components/ui/PageHeader";
 import { PageSpinner } from "../components/ui/Spinner";
-import { useToast } from "../components/ui/Toast";
+
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import type { User } from "../types/user";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useToast } from "../hooks/useToast";
 
 export default function ProfilePage() {
+  useDocumentTitle("Profile & data");
   const { data: user, isLoading } = useCurrentUser();
   if (isLoading || !user) return <PageSpinner />;
   return <Profile user={user} />;

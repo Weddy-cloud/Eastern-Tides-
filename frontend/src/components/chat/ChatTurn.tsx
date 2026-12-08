@@ -2,8 +2,9 @@ import { AlertTriangle, BadgeCheck, FileText, MessageSquareReply, RotateCcw, Thu
 import { useState } from "react";
 import type { Turn } from "../../hooks/useChat";
 import { cn } from "../../lib/utils";
-import { useOpenSource } from "../sources/SourceViewer";
+
 import Markdown from "../ui/Markdown";
+import { useOpenSource } from "../../hooks/useOpenSource";
 
 function SourceList({ turn }: { turn: Turn }) {
   const open = useOpenSource();
@@ -20,7 +21,7 @@ function SourceList({ turn }: { turn: Turn }) {
               onClick={() => open({ url: c.file_url, page: c.page, title: c.material_title, snippet: c.snippet })}
               className="group flex w-full items-baseline gap-2 rounded-md px-1.5 py-1 text-left text-[0.8125rem] hover:bg-paper"
             >
-              <span className="font-mono text-[0.6875rem] text-[#8a4b0f]">[{c.index}]</span>
+              <span className="font-mono text-[0.6875rem] text-sun-ink">[{c.index}]</span>
               <FileText className="h-3.5 w-3.5 shrink-0 translate-y-0.5 text-muted" />
               <span className="min-w-0 flex-1 truncate text-ink-2 group-hover:text-ink">{c.material_title}</span>
               <span className="shrink-0 font-mono text-[0.6875rem] text-muted">p. {c.page}</span>

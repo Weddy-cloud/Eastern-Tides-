@@ -1,7 +1,9 @@
 import { ButtonLink } from "../components/ui/Button";
 import { cn } from "../lib/utils";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 
 export default function NotFoundPage({ embedded = false }: { embedded?: boolean }) {
+  useDocumentTitle("Page not found");
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 text-center", embedded ? "py-24" : "min-h-screen")}>
       <p className="eyebrow">404</p>

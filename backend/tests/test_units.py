@@ -176,3 +176,37 @@ def test_llm_normalizes_fullwidth_citations():
 
     assert _normalize("AWS patches it【1】 and 【2】.") == "AWS patches it[1] and [2]."
     assert _normalize("【") + _normalize("3") + _normalize("】") == "[3]"
+
+
+# ---------------------------------------------------------------- study activity
+
+
+def test_streaks_counts_runs_and_keeps_yesterdays_streak_alive():
+    from datetime import date
+
+    from app.services.activity_service import streaks
+
+    today = date(2026, 3, 10)
+    days = {date(2026, 3, 1), date(2026, 3, 2), date(2026, 3, 3), date(2026, 3, 8), date(2026, 3, 9)}
+    # Nothing yet today, but yesterday and the day before count.
+    assert streaks(days, today) == (2, 3)
+    assert streaks(days | {today}, today) == (3, 3)
+    # A missed day breaks the current streak.
+    assert streaks({date(2026, 3, 7)}, today) == (0, 1)
+    assert streaks(set(), today) == (0, 0)
+
+
+def test_local_day_uses_the_students_time_zone():
+    from datetime import datetime, timezone
+
+    from app.services.activity_service import build_activity, daily_counts, local_day
+
+    late_utc = datetime(2026, 3, 9, 23, 30, tzinfo=timezone.utc)
+    assert str(local_day(late_utc, 0)) == "2026-03-09"
+    assert str(local_day(late_utc, 60)) == "2026-03-10"  # UTC+1 is already tomorrow
+    assert str(local_day(datetime(2026, 3, 10, 0, 30), -60)) == "2026-03-09"  # naive values are UTC
+
+    counts = daily_counts([late_utc, late_utc], 60)
+    activity = build_activity(counts, daily_counts([], 0), local_day(late_utc, 60), days=3)
+    assert [str(d["date"]) for d in activity] == ["2026-03-08", "2026-03-09", "2026-03-10"]
+    assert [d["questions"] for d in activity] == [0, 0, 2]

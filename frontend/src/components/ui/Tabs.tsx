@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
 import { cn } from "../../lib/utils";
 
 export interface TabDef<T extends string> {
@@ -7,20 +6,6 @@ export interface TabDef<T extends string> {
   label: string;
   count?: number;
   icon?: ReactNode;
-}
-
-/** Tab state lives in ?tab= so tabs are linkable (notifications deep-link into them). */
-export function useTabParam<T extends string>(tabs: readonly TabDef<T>[], fallback: T): [T, (t: T) => void] {
-  const [params, setParams] = useSearchParams();
-  const raw = params.get("tab");
-  const current = (tabs.find((t) => t.id === raw)?.id ?? fallback) as T;
-  const set = (t: T) => {
-    const next = new URLSearchParams(params);
-    if (t === fallback) next.delete("tab");
-    else next.set("tab", t);
-    setParams(next, { replace: true });
-  };
-  return [current, set];
 }
 
 export default function Tabs<T extends string>({
@@ -56,7 +41,7 @@ export default function Tabs<T extends string>({
                 <span
                   className={cn(
                     "rounded-sm px-1 font-mono text-[0.6875rem]",
-                    active ? "bg-sun-soft text-[#8a4b0f]" : "bg-ink/[0.06] text-muted",
+                    active ? "bg-sun-soft text-sun-ink" : "bg-ink/[0.06] text-muted",
                   )}
                 >
                   {t.count}

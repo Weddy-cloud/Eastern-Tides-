@@ -7,15 +7,18 @@ import { deleteMaterial, getMaterials, reindexMaterial, updateMaterial } from ".
 import { formatDate, formatFileSize } from "../../lib/utils";
 import { MATERIAL_TYPE_LABELS, type Material, type MaterialType } from "../../types/material";
 import MaterialStatus from "../course/MaterialStatus";
-import { useOpenSource } from "../sources/SourceViewer";
+
 import Badge from "../ui/Badge";
 import Button, { IconButton } from "../ui/Button";
-import { Dialog, useConfirm } from "../ui/Dialog";
+import { Dialog } from "../ui/Dialog";
 import { Field, Input, Select, Textarea } from "../ui/Field";
 import { SkeletonRows } from "../ui/Skeleton";
-import { useToast } from "../ui/Toast";
+
 import DraftsPanel from "./DraftsPanel";
 import MaterialUploader from "./MaterialUploader";
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
+import { useOpenSource } from "../../hooks/useOpenSource";
 
 function EditMaterialDialog({ material, onClose }: { material: Material | null; onClose: () => void }) {
   const qc = useQueryClient();

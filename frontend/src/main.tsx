@@ -1,4 +1,3 @@
-import { ClerkProvider } from "@clerk/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -6,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api/client";
 import App from "./App";
 import AuthTokenBridge from "./components/auth/AuthTokenBridge";
+import ThemedClerkProvider from "./components/auth/ThemedClerkProvider";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { SourceViewerProvider } from "./components/sources/SourceViewer";
 import { ConfirmProvider } from "./components/ui/Dialog";
@@ -35,7 +35,7 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
-      <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY} afterSignOutUrl="/">
+      <ThemedClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY}>
         <QueryClientProvider client={queryClient}>
           <AuthTokenBridge>
             <BrowserRouter>
@@ -49,7 +49,7 @@ createRoot(document.getElementById("root")!).render(
             </BrowserRouter>
           </AuthTokenBridge>
         </QueryClientProvider>
-      </ClerkProvider>
+      </ThemedClerkProvider>
     </ErrorBoundary>
   </StrictMode>,
 );

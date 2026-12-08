@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Flame, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { getAnnouncementFeed } from "../api/community";
@@ -10,13 +10,104 @@ import CourseRow from "../components/course/CourseRow";
 import { ButtonLink } from "../components/ui/Button";
 import EmptyState from "../components/ui/EmptyState";
 import { SkeletonRows } from "../components/ui/Skeleton";
+import ActivityCalendar from "../components/study/ActivityCalendar";
 import Stat from "../components/ui/Stat";
 import { STAFF_HOME, isStaff, useCurrentUser } from "../hooks/useCurrentUser";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { greeting, pluralize, timeAgo } from "../lib/utils";
+import type { StudentProgress } from "../types/study";
+
+function streakHint(progress: StudentProgress): string {
+  const today = progress.activity.at(-1);
+  const studiedToday = !!today && today.questions + today.quizzes > 0;
+  if (!progress.current_streak) return progress.longest_streak ? `Best: ${pluralize(progress.longest_streak, "day")}` : "Study today to start one";
+  if (!studiedToday) return "Study today to keep it going";
+  return progress.longest_streak > progress.current_streak ? `Best: ${pluralize(progress.longest_streak, "day")}` : "Your best yet";
+}
+
+function StudySection({ progress }: { progress: StudentProgress }) {
+  return (
+    <section aria-labelledby="study-heading">
+      <h2 id="study-heading" className="mb-4 text-xl">
+        Your study
+      </h2>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 rounded-lg border border-line bg-surface p-5 sm:grid-cols-4">
+        <Stat
+          label="Day streak"
+          value={
+            <span className="inline-flex items-center gap-1.5">
+              {progress.current_streak}
+              {progress.current_streak > 0 && <Flame className="h-5 w-5 text-sun" aria-hidden />}
+            </span>
+          }
+          hint={streakHint(progress)}
+        />
+        <Stat label="Questions asked" value={progress.questions_asked} />
+        {/* Starts the second row on phones, where the grid is two columns wide. */}
+        <Stat label="Quizzes taken" value={progress.quizzes_taken} className="max-sm:border-0 max-sm:pl-0" />
+        <Stat
+          label="Average score"
+          value={progress.average_score_pct != null ? `${Math.round(progress.average_score_pct)}%` : "—"}
+        />
+      </div>
+
+      {progress.activity.length > 0 && (
+        <div className="mt-3 rounded-lg border border-line bg-surface p-5">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <p className="eyebrow">Last 12 weeks</p>
+            <p className="text-xs text-muted">{pluralize(progress.active_days, "active day")}</p>
+          </div>
+          <ActivityCalendar days={progress.activity} />
+        </div>
+      )}
+
+      {progress.to_revisit.length > 0 && (
+        <div className="mt-3 rounded-lg border border-line bg-surface">
+          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+            <RotateCcw className="h-3.5 w-3.5 text-sun" aria-hidden />
+            <p className="eyebrow">Worth revisiting</p>
+            <p className="ml-auto text-xs text-muted">Your latest quiz on these scored under 70%</p>
+          </div>
+          <ul className="divide-y divide-line">
+            {progress.to_revisit.map((item) => (
+              <li key={item.material_id} className="flex items-center gap-3 px-4 py-3 text-sm">
+                <span className="font-mono text-xs text-tide">{item.course_code}</span>
+                <span className="min-w-0 flex-1 truncate">{item.material_title}</span>
+                <span className="font-mono text-xs text-bad">{Math.round(item.score_pct)}%</span>
+                <Link to={`/quizzes/${item.quiz_id}`} className="text-xs whitespace-nowrap text-tide hover:underline">
+                  See what you missed
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {progress.recent_quizzes.length > 0 && (
+        <>
+          <h3 className="eyebrow mt-6 mb-2 font-mono">Recent quizzes</h3>
+          <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+            {progress.recent_quizzes.map((q) => (
+              <li key={q.id}>
+                <Link to={`/quizzes/${q.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-paper/70">
+                  <span className="font-mono text-xs text-tide">{q.course_code}</span>
+                  <span className="min-w-0 flex-1 truncate">{q.material_title}</span>
+                  <span className="font-mono text-xs text-muted">{q.submitted ? `${q.score}/${q.total}` : "In progress"}</span>
+                  <span className="hidden w-20 text-right text-xs text-muted sm:block">{timeAgo(q.created_at)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
 
 export default function DashboardPage() {
   const { data: user } = useCurrentUser();
   const staff = isStaff(user);
+  useDocumentTitle("Home");
 
   const enrolledQ = useQuery({
     queryKey: ["courses", { enrolled: true }],
@@ -93,35 +184,7 @@ export default function DashboardPage() {
             )}
           </section>
 
-          {progress && (progress.quizzes_taken > 0 || progress.questions_asked > 0) && (
-            <section>
-              <h2 className="mb-4 text-xl">Your study</h2>
-              <div className="grid grid-cols-3 gap-4 rounded-lg border border-line bg-surface p-5">
-                <Stat label="Questions asked" value={progress.questions_asked} />
-                <Stat label="Quizzes taken" value={progress.quizzes_taken} />
-                <Stat
-                  label="Average score"
-                  value={progress.average_score_pct != null ? `${Math.round(progress.average_score_pct)}%` : "—"}
-                />
-              </div>
-              {progress.recent_quizzes.length > 0 && (
-                <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-surface">
-                  {progress.recent_quizzes.map((q) => (
-                    <li key={q.id}>
-                      <Link to={`/quizzes/${q.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-paper/70">
-                        <span className="font-mono text-xs text-tide">{q.course_code}</span>
-                        <span className="min-w-0 flex-1 truncate">{q.material_title}</span>
-                        <span className="font-mono text-xs text-muted">
-                          {q.submitted ? `${q.score}/${q.total}` : "In progress"}
-                        </span>
-                        <span className="hidden w-20 text-right text-xs text-muted sm:block">{timeAgo(q.created_at)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
+          {progress && (progress.quizzes_taken > 0 || progress.questions_asked > 0) && <StudySection progress={progress} />}
         </div>
 
         <aside>

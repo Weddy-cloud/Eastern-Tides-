@@ -2,7 +2,7 @@ import { memo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Citation } from "../../types/chat";
-import { useOpenSource } from "../sources/SourceViewer";
+import { useOpenSource } from "../../hooks/useOpenSource";
 
 function CitationChip({ citation }: { citation: Citation }) {
   const open = useOpenSource();
@@ -13,7 +13,7 @@ function CitationChip({ citation }: { citation: Citation }) {
         open({ url: citation.file_url, page: citation.page, title: citation.material_title, snippet: citation.snippet })
       }
       title={`${citation.material_title}, page ${citation.page}`}
-      className="mx-0.5 inline-flex -translate-y-px items-center rounded-sm bg-sun-soft px-1 align-baseline font-mono text-[0.6875rem] font-medium text-[#8a4b0f] transition-colors hover:bg-sun hover:text-white"
+      className="mx-0.5 inline-flex -translate-y-px items-center rounded-sm bg-sun-soft px-1 align-baseline font-mono text-[0.6875rem] font-medium text-sun-ink transition-colors hover:bg-sun hover:text-on-accent"
     >
       {citation.index}
     </button>

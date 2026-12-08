@@ -2,10 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { MessageSquarePlus } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { getDiscussionStats, getPopularTags } from "../../api/discussions";
-import QuestionList, { useCommunityBase } from "../../components/community/QuestionList";
+import QuestionList from "../../components/community/QuestionList";
 import { TagChip } from "../../components/community/TagInput";
 import { ButtonLink } from "../../components/ui/Button";
 import PageHeader from "../../components/ui/PageHeader";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { useCommunityBase } from "../../hooks/useCommunityBase";
 
 function Sidebar() {
   const [params, setParams] = useSearchParams();
@@ -66,6 +68,7 @@ function Sidebar() {
 }
 
 export default function CommunityPage() {
+  useDocumentTitle("Community Q&A");
   const base = useCommunityBase();
   const ask = (
     <ButtonLink to={`${base}/ask`}>

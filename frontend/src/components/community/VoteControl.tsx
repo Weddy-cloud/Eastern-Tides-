@@ -3,7 +3,7 @@ import { useState } from "react";
 import { errorMessage } from "../../api/client";
 import { cn } from "../../lib/utils";
 import type { Vote } from "../../types/discussion";
-import { useToast } from "../ui/Toast";
+import { useToast } from "../../hooks/useToast";
 
 /**
  * Up/down voting with optimistic updates. Re-mount with a `key` that includes the server's
@@ -62,8 +62,8 @@ export default function VoteControl({
           "inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors",
           active
             ? value === 1
-              ? "border-tide bg-tide text-white"
-              : "border-sun bg-sun text-white"
+              ? "border-tide bg-tide text-on-accent"
+              : "border-sun bg-sun text-on-accent"
             : "border-line-strong text-muted hover:border-ink/40 hover:text-ink",
           disabledReason && "cursor-not-allowed opacity-60",
         )}

@@ -1,8 +1,10 @@
 import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { trapTabKey } from "../../lib/focus";
 import { cn } from "../../lib/utils";
 import Button, { IconButton } from "./Button";
+import { ConfirmContext, type ConfirmFn, type ConfirmOptions } from "../../hooks/useConfirm";
 
 export function Dialog({
   open,
@@ -22,21 +24,37 @@ export function Dialog({
   size?: "sm" | "md" | "lg";
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+  // Callers usually pass an inline onClose. Reading it through a ref keeps the effect below from
+  // re-running on every parent render, which would steal focus back to the first field.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCloseRef.current();
+      } else if (panelRef.current) {
+        trapTabKey(e, panelRef.current);
+      }
+    };
     document.addEventListener("keydown", onKey);
+    const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
     const first = panelRef.current?.querySelector<HTMLElement>("input, textarea, select, button[data-autofocus]");
     (first ?? panelRef.current)?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-      previous?.focus();
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return createPortal(
@@ -46,6 +64,8 @@ export function Dialog({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
           "relative flex max-h-[92vh] w-full animate-fade-in flex-col rounded-t-lg bg-surface shadow-2xl sm:rounded-lg",
@@ -56,8 +76,14 @@ export function Dialog({
       >
         <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div>
-            <h2 className="font-serif text-xl">{title}</h2>
-            {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+            <h2 id={titleId} className="font-serif text-xl">
+              {title}
+            </h2>
+            {description && (
+              <p id={descriptionId} className="mt-1 text-sm text-muted">
+                {description}
+              </p>
+            )}
           </div>
           <IconButton label="Close" onClick={onClose} className="-mr-2">
             <X className="h-4 w-4" />
@@ -71,15 +97,6 @@ export function Dialog({
   );
 }
 
-interface ConfirmOptions {
-  title: string;
-  body?: ReactNode;
-  confirmLabel?: string;
-  danger?: boolean;
-}
-
-type ConfirmFn = (opts: ConfirmOptions) => Promise<boolean>;
-const ConfirmContext = createContext<ConfirmFn | null>(null);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(null);
@@ -117,10 +134,4 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       </Dialog>
     </ConfirmContext.Provider>
   );
-}
-
-export function useConfirm(): ConfirmFn {
-  const ctx = useContext(ConfirmContext);
-  if (!ctx) throw new Error("useConfirm must be used inside ConfirmProvider");
-  return ctx;
 }

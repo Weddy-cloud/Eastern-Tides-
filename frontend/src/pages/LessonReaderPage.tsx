@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getCourseOutline, getMaterialContent } from "../api/content";
 import { getCourse } from "../api/courses";
-import { lessonUrl } from "../components/course/LessonsOutline";
-import { useOpenSource } from "../components/sources/SourceViewer";
+
 import Badge, { CourseCode } from "../components/ui/Badge";
 import { ButtonLink } from "../components/ui/Button";
 import Markdown from "../components/ui/Markdown";
@@ -15,6 +14,9 @@ import { cn } from "../lib/utils";
 import type { SectionWithId } from "../types/content";
 import { MATERIAL_TYPE_LABELS } from "../types/material";
 import NotFoundPage from "./NotFoundPage";
+import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { useOpenSource } from "../hooks/useOpenSource";
+import { lessonUrl } from "../lib/urls";
 
 function pagesLabel(s: SectionWithId) {
   if (!s.page_start) return "";
@@ -48,6 +50,7 @@ export default function LessonReaderPage() {
   const openSource = useOpenSource();
   const courseQ = useQuery({ queryKey: ["course", courseId], queryFn: () => getCourse(courseId) });
   const contentQ = useQuery({ queryKey: ["material-content", materialId], queryFn: () => getMaterialContent(materialId) });
+  useDocumentTitle(contentQ.data?.title);
   const outlineQ = useQuery({ queryKey: ["course-outline", courseId], queryFn: () => getCourseOutline(courseId) });
 
   const m = contentQ.data;

@@ -57,7 +57,7 @@ export default function NotificationBell({ align = "left" }: { align?: "left" | 
       >
         <Bell className="h-[18px] w-[18px]" />
         {unread > 0 && (
-          <span className="absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-sun px-0.5 font-mono text-[0.5625rem] font-medium text-white">
+          <span className="absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-sun px-0.5 font-mono text-[0.5625rem] font-medium text-on-accent">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

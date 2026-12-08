@@ -2,30 +2,7 @@ import { Loader2 } from "lucide-react";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 import { cn } from "../../lib/utils";
-
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "ink";
-type Size = "sm" | "md" | "lg";
-
-const base =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 select-none";
-
-const variants: Record<Variant, string> = {
-  primary: "bg-tide text-white hover:bg-tide-hover",
-  ink: "bg-ink text-paper hover:bg-ink-2",
-  secondary: "border border-line-strong bg-surface text-ink hover:bg-paper",
-  ghost: "text-ink-2 hover:bg-ink/5",
-  danger: "bg-bad text-white hover:bg-bad/90",
-};
-
-const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-[0.8125rem]",
-  md: "h-9 px-4 text-sm",
-  lg: "h-11 px-5 text-[0.9375rem]",
-};
-
-export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
-  return cn(base, variants[variant], sizes[size], className);
-}
+import { buttonClass, type Size, type Variant } from "./buttonStyles";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;

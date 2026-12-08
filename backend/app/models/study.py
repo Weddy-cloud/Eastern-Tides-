@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -61,8 +61,30 @@ class QuizHistoryItem(BaseModel):
     created_at: datetime
 
 
+class ActivityDay(BaseModel):
+    date: date
+    questions: int
+    quizzes: int
+
+
+class RevisitItem(BaseModel):
+    """A material whose most recent quiz score was low."""
+
+    material_id: str
+    course_id: str
+    course_code: str = ""
+    material_title: str
+    quiz_id: str
+    score_pct: float
+
+
 class StudentProgress(BaseModel):
     quizzes_taken: int
     average_score_pct: float | None
     questions_asked: int
     recent_quizzes: list[QuizHistoryItem]
+    activity: list[ActivityDay] = []
+    active_days: int = 0
+    current_streak: int = 0
+    longest_streak: int = 0
+    to_revisit: list[RevisitItem] = []

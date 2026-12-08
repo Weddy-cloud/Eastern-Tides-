@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo.errors import DuplicateKeyError
@@ -6,9 +8,9 @@ from app.config import settings
 from app.core.rate_limit import limiter, study_limit
 from app.dependencies import ensure_course_access, get_course_or_404, get_current_user, get_db
 from app.models.material import MaterialSummaryResponse
-from app.models.study import QuizCreate, QuizHistoryItem, QuizResponse, QuizSubmit, StudentProgress
+from app.models.study import QuizCreate, QuizHistoryItem, QuizResponse, QuizSubmit, RevisitItem, StudentProgress
 from app.routers.materials import get_material_or_404
-from app.services import study_service
+from app.services import activity_service, study_service
 from app.utils.helpers import serialize_doc, to_object_id, utcnow
 
 router = APIRouter(prefix="/api/v1", tags=["study"])
@@ -138,14 +140,45 @@ async def submit_quiz(
 @router.get("/me/progress", response_model=StudentProgress)
 async def my_progress(
     course_id: str | None = Query(None),
+    tz_offset: int = Query(0, ge=-840, le=840, description="Minutes the student's local time is ahead of UTC"),
     db: AsyncIOMotorDatabase = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
     query: dict = {"user_id": user["_id"]}
     if course_id:
         query["course_id"] = to_object_id(course_id)
-    submitted = await db.quizzes.find({**query, "submitted_at": {"$ne": None}}, {"score": 1, "questions": 1}).to_list(length=1000)
+    submitted = (
+        await db.quizzes.find(
+            {**query, "submitted_at": {"$ne": None}},
+            {"score": 1, "questions.page": 1, "material_id": 1, "course_id": 1, "material_title": 1, "submitted_at": 1},
+        )
+        .sort("submitted_at", -1)
+        .to_list(length=1000)
+    )
     pct = [q["score"] / len(q["questions"]) for q in submitted if q.get("questions")]
+
+    # Latest submitted quiz per material; a low score there means "go back to this one".
+    latest: dict = {}
+    for q in submitted:
+        if q.get("questions") and q.get("material_id") not in latest:
+            latest[q.get("material_id")] = q
+    weak = sorted(
+        (q for q in latest.values() if q["score"] / len(q["questions"]) < activity_service.REVISIT_THRESHOLD),
+        key=lambda q: q["score"] / len(q["questions"]),
+    )[:5]
+
+    # Study activity over the calendar window, bucketed by the student's local day.
+    now = utcnow()
+    since = now - timedelta(days=activity_service.ACTIVITY_DAYS + 1)
+    window = {**query, "created_at": {"$gte": since}}
+    question_times = [m["created_at"] async for m in db.chat_messages.find(window, {"created_at": 1})]
+    quiz_times = [q["created_at"] async for q in db.quizzes.find(window, {"created_at": 1})]
+    questions_by_day = activity_service.daily_counts(question_times, tz_offset)
+    quizzes_by_day = activity_service.daily_counts(quiz_times, tz_offset)
+    today = activity_service.local_day(now, tz_offset)
+    activity = activity_service.build_activity(questions_by_day, quizzes_by_day, today)
+    active = {d["date"] for d in activity if d["questions"] or d["quizzes"]}
+    current_streak, longest_streak = activity_service.streaks(active, today)
     recent = (
         await db.quizzes.find(
             query, {"questions.question": 1, "course_id": 1, "material_title": 1, "score": 1, "created_at": 1, "submitted_at": 1}
@@ -154,9 +187,8 @@ async def my_progress(
         .limit(8)
         .to_list(length=8)
     )
-    codes = {
-        c["_id"]: c["code"] async for c in db.courses.find({"_id": {"$in": list({q["course_id"] for q in recent})}}, {"code": 1})
-    }
+    course_ids = list({q["course_id"] for q in [*recent, *weak]})
+    codes = {c["_id"]: c["code"] async for c in db.courses.find({"_id": {"$in": course_ids}}, {"code": 1})}
     asked = await db.chat_messages.count_documents(query)
     recent_items: list[QuizHistoryItem] = [
         QuizHistoryItem(
@@ -176,4 +208,19 @@ async def my_progress(
         average_score_pct=round(sum(pct) / len(pct) * 100, 1) if pct else None,
         questions_asked=asked,
         recent_quizzes=recent_items,
+        activity=activity,
+        active_days=len(active),
+        current_streak=current_streak,
+        longest_streak=longest_streak,
+        to_revisit=[
+            RevisitItem(
+                material_id=str(q["material_id"]),
+                course_id=str(q["course_id"]),
+                course_code=codes.get(q["course_id"], ""),
+                material_title=q.get("material_title", ""),
+                quiz_id=str(q["_id"]),
+                score_pct=round(q["score"] / len(q["questions"]) * 100, 1),
+            )
+            for q in weak
+        ],
     )

@@ -3,10 +3,11 @@ import { FileText, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { searchAssignment } from "../../api/chat";
 import { errorMessage } from "../../api/client";
-import { useOpenSource } from "../sources/SourceViewer";
+
 import Button from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
 import { Textarea } from "../ui/Field";
+import { useOpenSource } from "../../hooks/useOpenSource";
 
 export default function AssignmentHelper({ courseId }: { courseId: string }) {
   const [text, setText] = useState("");

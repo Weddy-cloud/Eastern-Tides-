@@ -12,7 +12,12 @@ Course materials in one place, with a study assistant that answers **only** from
 - **Assignment help**: paste a question and get a ranked reading list of relevant pages, not a written answer.
 - **Study guides**: an overview, key points with page references, and key-term flashcards for any material.
 - **Practice quizzes**: multiple-choice questions from a material (optionally a page range). Answers are graded on the server and only revealed after submission, with explanations and the page to revisit.
-- Course FAQ, announcements, a notifications bell, progress on the dashboard, and a one-click export of all their data.
+- Course FAQ, announcements, a notifications bell, and a one-click export of all their data.
+- **Study dashboard**: a day streak, a 12-week activity calendar, and a "worth revisiting" list of materials whose latest quiz scored under 70%, linking straight to what they missed.
+
+**Everyone**
+- **Command palette** (`⌘K` / `Ctrl K`, or `/`): jump to any page, your courses, or any course in the catalogue, and run actions such as switching theme. Press `?` for all keyboard shortcuts, including `g h` (home), `g c` (courses) and `g q` (community).
+- **Light and dark themes**, following the system setting by default (toggle in the sidebar, on the landing page and on sign-in). Clerk's sign-in and account widgets follow the theme too.
 
 **Lecturers** (in their own **lecturer portal** at `/lecturer`, separate from the student learning area)
 - An overview of every course they teach: materials still indexing or failed, questions waiting in the review inbox, and this week's activity, with one-click links to fix each item.
@@ -217,10 +222,10 @@ The stream endpoint sends these events in order: `status` (searching, then writi
 cd backend && ruff check app tests && ruff format --check app tests && pytest -q
 
 # frontend
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build
 ```
 
-The backend tests use an in-memory MongoDB and stubbed AI/storage services, so they run offline. They cover authorization rules (course ownership, enrollment gating, admin-only routes), upload validation, the chat → review inbox → FAQ loop, SSE streaming, rate limiting, and quiz grading. GitHub Actions runs all of the above on every push and pull request (`.github/workflows/ci.yml`).
+The backend tests use an in-memory MongoDB and stubbed AI/storage services, so they run offline. They cover authorization rules (course ownership, enrollment gating, admin-only routes), upload validation, the chat → review inbox → FAQ loop, SSE streaming, rate limiting, and quiz grading, and study streaks. The frontend unit tests (Vitest) cover the chat SSE parser, command-palette ranking, the activity calendar layout and theme resolution. GitHub Actions runs all of the above on every push and pull request (`.github/workflows/ci.yml`).
 
 ## Deploying
 
@@ -231,6 +236,8 @@ For production:
 - Run one Uvicorn worker per container and scale with more containers. Rate limiting and the ingestion queue are in-process, so move rate limiting to Redis and ingestion to a job queue before running many replicas.
 - Health checks: `GET /health` (liveness) and `GET /health/ready` (checks MongoDB).
 - If your reverse proxy buffers responses, disable buffering for `/api/v1/courses/*/chat/stream` so answers stream.
+- **Content Security Policy:** the frontend container sends a CSP built from `frontend/nginx.conf.template`. Set `CSP_CLERK_ORIGIN` to your Clerk Frontend API origin (production instances use `https://clerk.<your-domain>`; the default `https://*.clerk.accounts.dev` covers development keys). If the API is on a different origin rather than proxied under `/api`, set `CSP_API_ORIGIN` to it (e.g. `https://api.example.com`). A blank page or a sign-in widget that never loads usually means one of these is wrong; the browser console names the blocked URL.
+- Terminate TLS in front of the container and send `Strict-Transport-Security` there.
 
 ## Production hardening already in place
 
@@ -240,7 +247,8 @@ For production:
 - Per-user rate limits on chat, study tools and uploads (`429` with `Retry-After`).
 - Blocking SDK calls (Pinecone, Cloudinary, Hugging Face, PDF parsing) run off the event loop; Groq uses its async client; transient failures retry and surface as `503` with a friendly message.
 - Prompts mark retrieved text as untrusted to resist prompt injection, and the assistant is told to point to pages rather than write full assignment solutions.
-- Structured logging with a request ID that is returned in every response and error body; security headers on every response.
+- Structured logging with a request ID that is returned in every response and error body; security headers, including a Content Security Policy, on every response.
+- Accessibility: dialogs trap focus and are labelled for screen readers, a "Skip to content" link, per-page document titles, and reduced motion when the OS asks for it.
 
 ## Troubleshooting
 

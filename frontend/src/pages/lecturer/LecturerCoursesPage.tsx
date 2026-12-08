@@ -11,9 +11,12 @@ import { Dialog } from "../../components/ui/Dialog";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import { SkeletonRows } from "../../components/ui/Skeleton";
-import { useToast } from "../../components/ui/Toast";
+
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
+import { useToast } from "../../hooks/useToast";
 
 export default function LecturerCoursesPage() {
+  useDocumentTitle("My courses");
   const [params, setParams] = useSearchParams();
   // `?new=1` (from the overview) opens the create dialog straight away.
   const [creating, setCreatingState] = useState(() => params.get("new") === "1");

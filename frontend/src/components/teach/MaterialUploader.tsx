@@ -7,7 +7,7 @@ import { cn, formatFileSize } from "../../lib/utils";
 import { MATERIAL_TYPE_LABELS, type MaterialType } from "../../types/material";
 import Button, { IconButton } from "../ui/Button";
 import { Input, Select } from "../ui/Field";
-import { useToast } from "../ui/Toast";
+import { useToast } from "../../hooks/useToast";
 
 const MAX_MB = 25;
 

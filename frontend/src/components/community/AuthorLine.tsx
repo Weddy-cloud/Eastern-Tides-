@@ -2,14 +2,11 @@ import { GraduationCap, UserRound } from "lucide-react";
 import { cn, timeAgo } from "../../lib/utils";
 import type { DiscussionAuthor } from "../../types/discussion";
 import Badge from "../ui/Badge";
+import { isStaffAuthor } from "../../lib/community";
 
 function initialsOf(name: string) {
   const parts = name.split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
-}
-
-export function isStaffAuthor(a: DiscussionAuthor) {
-  return !a.anonymous && (a.role === "lecturer" || a.role === "admin");
 }
 
 export default function AuthorLine({
@@ -33,7 +30,7 @@ export default function AuthorLine({
       <span
         className={cn(
           "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[0.6875rem] font-medium",
-          author.anonymous ? "bg-ink/[0.06] text-muted" : staff ? "bg-tide text-white" : "bg-sun-soft text-[#8a4b0f]",
+          author.anonymous ? "bg-ink/[0.06] text-muted" : staff ? "bg-tide text-on-accent" : "bg-sun-soft text-sun-ink",
         )}
         aria-hidden
       >

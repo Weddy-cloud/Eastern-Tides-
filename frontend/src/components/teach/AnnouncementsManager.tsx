@@ -5,10 +5,11 @@ import { errorMessage } from "../../api/client";
 import { createAnnouncement, deleteAnnouncement, getAnnouncements, updateAnnouncement } from "../../api/community";
 import AnnouncementList from "../course/AnnouncementList";
 import Button, { IconButton } from "../ui/Button";
-import { useConfirm } from "../ui/Dialog";
+
 import { Input, Textarea } from "../ui/Field";
 import { SkeletonRows } from "../ui/Skeleton";
-import { useToast } from "../ui/Toast";
+import { useToast } from "../../hooks/useToast";
+import { useConfirm } from "../../hooks/useConfirm";
 
 export default function AnnouncementsManager({ courseId }: { courseId: string }) {
   const qc = useQueryClient();

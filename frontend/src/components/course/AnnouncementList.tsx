@@ -23,7 +23,7 @@ export default function AnnouncementList({
               <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted">
                 {showCourse && <CourseCode code={a.course_code} />}
                 {a.pinned && (
-                  <span className="inline-flex items-center gap-1 text-[#8a4b0f]">
+                  <span className="inline-flex items-center gap-1 text-sun-ink">
                     <Pin className="h-3 w-3" /> Pinned
                   </span>
                 )}
