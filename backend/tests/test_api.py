@@ -15,7 +15,7 @@ PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
 @pytest.fixture
 def fake_ai(monkeypatch):
     """Stub out embeddings, vector search and the LLM with deterministic fakes."""
-    state = {"matches": [], "answer": "Stacks are LIFO [1]."}
+    state = {"matches": [], "answer": "Stacks are LIFO [1].", "prompts": [], "plans": []}
 
     async def embed_one(text):
         return [1.0, 0.0, 0.0]
@@ -23,13 +23,22 @@ def fake_ai(monkeypatch):
     async def query_vectors(course_id, embedding, top_k=5, material_ids=None):
         return state["matches"]
 
-    async def complete(messages, **kwargs):
-        if kwargs.get("model"):  # condense_question uses the fast model
-            return messages[-1]["content"].rsplit("Latest message: ", 1)[-1]
+    def reply(messages) -> str:
+        # Like the real model: with no excerpts and no lecturer answer, it falls back to the no-answer reply.
+        state["prompts"].append(messages)
+        content = messages[-1]["content"]
+        if "(no matching excerpts)" in content and "<lecturer_verified_answer>" not in content:
+            return state.get("no_match_answer", rag_service.NO_ANSWER)
         return state["answer"]
 
+    async def complete(messages, **kwargs):
+        if kwargs.get("model"):  # query planning uses the fast model
+            state["plans"].append(messages[-1]["content"])
+            return state.get("plan") or messages[-1]["content"].rsplit("Latest message: ", 1)[-1]
+        return reply(messages)
+
     async def stream(messages, **kwargs):
-        for word in state["answer"].split(" "):
+        for word in reply(messages).split(" "):
             yield word + " "
 
     monkeypatch.setattr(rag_service, "embed_one", embed_one)
@@ -434,3 +443,62 @@ def test_quiz_hides_answers_until_submitted(client, make_course, db, monkeypatch
     # Another student's progress is empty.
     other = client.get("/api/v1/me/progress", headers=auth("student2-token")).json()
     assert other["active_days"] == 0 and other["to_revisit"] == []
+
+
+def test_course_overview_answers_questions_about_the_course(client, make_course, fake_ai, db):
+    from bson import ObjectId
+
+    course = make_course(description="Stacks, queues and trees")
+    cid = course["id"]
+    material_id = _ready_material(db, cid, title="Linked structures")
+    run(
+        db.materials.update_one(
+            {"_id": ObjectId(material_id)}, {"$set": {"summary": "Covers linked lists.", "learning_objectives": ["Build a list"]}}
+        )
+    )
+    run(db.material_sections.insert_one({"material_id": ObjectId(material_id), "order": 0, "title": "Singly linked lists"}))
+    client.post(f"/api/v1/courses/{cid}/enroll", headers=auth("student-token"))
+
+    fake_ai["no_match_answer"] = "From the course outline, it covers stacks, queues and trees."
+    resp = client.post(
+        f"/api/v1/courses/{cid}/chat", json={"question": "What does this course teach?"}, headers=auth("student-token")
+    ).json()
+    assert resp["no_results"] is False
+    system = fake_ai["prompts"][-1][0]["content"]
+    for expected in (
+        "Stacks, queues and trees",
+        "Linked structures",
+        "Covers linked lists.",
+        "Build a list",
+        "Singly linked lists",
+    ):
+        assert expected in system
+
+
+def test_long_multi_part_questions_are_split_into_queries(client, make_course, fake_ai, db, monkeypatch):
+    course = make_course()
+    cid = course["id"]
+    material_id = _ready_material(db, cid)
+    client.post(f"/api/v1/courses/{cid}/enroll", headers=auth("student-token"))
+
+    searched: list[str] = []
+
+    async def embed_one(text):
+        searched.append(text)
+        return [1.0, 0.0, 0.0]
+
+    monkeypatch.setattr(rag_service, "embed_one", embed_one)
+    fake_ai["matches"] = [{"id": "v1", "score": 0.9, "metadata": {"material_id": material_id, "page_number": 2, "text": "RL"}}]
+    fake_ai["plan"] = "what is reinforcement learning\nlarge language models as few-shot learners"
+    question = (
+        "So help me understand what reinforcement learning is. And then they say that large language models are "
+        "few-shot learners, what do they mean by that basically?"
+    )
+    resp = client.post(f"/api/v1/courses/{cid}/chat", json={"question": question}, headers=auth("student-token")).json()
+    assert searched == ["what is reinforcement learning", "large language models as few-shot learners"]
+    assert len(resp["citations"]) == 1, "the same excerpt found by both queries is listed once"
+
+    searched.clear()
+    fake_ai["plans"].clear()
+    client.post(f"/api/v1/courses/{cid}/chat", json={"question": "What is a stack?"}, headers=auth("student-token"))
+    assert fake_ai["plans"] == [] and searched == ["What is a stack?"], "short first questions are searched as typed"

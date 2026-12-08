@@ -1,4 +1,4 @@
-import apiClient from "./client";
+import apiClient, { API_URL, ApiError, getAuthToken } from "./client";
 
 export interface Voice {
   id: string;
@@ -33,11 +33,24 @@ export async function transcribe(audio: Blob, signal?: AbortSignal): Promise<str
   return data.text ?? "";
 }
 
+/** Uses fetch rather than axios: XHR blob responses break devtools extensions that read every response as text. */
 export async function synthesize(text: string, voice: string | undefined, signal?: AbortSignal): Promise<Blob> {
-  const { data } = await apiClient.post(
-    "/speech/synthesize",
-    { text, voice },
-    { responseType: "blob", signal, timeout: 120_000 },
-  );
-  return data;
+  const token = await getAuthToken();
+  const res = await fetch(`${API_URL}/api/v1/speech/synthesize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ text, voice }),
+    signal,
+  });
+  if (!res.ok) {
+    let detail = "Couldn't read this aloud.";
+    try {
+      const data = await res.json();
+      if (typeof data.detail === "string") detail = data.detail;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(detail, res.status);
+  }
+  return res.blob();
 }
