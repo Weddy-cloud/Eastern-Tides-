@@ -27,6 +27,33 @@ def speech_calls(monkeypatch):
 
     client = httpx.AsyncClient(base_url="http://speech.test", transport=httpx.MockTransport(handler))
     monkeypatch.setattr(speech_service, "_client", client)
+    speech_service.reset_stt_state()
+    return calls
+
+
+def _upstream(monkeypatch, status: int, body: dict) -> list[str]:
+    paths: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return httpx.Response(status, json=body)
+
+    monkeypatch.setattr(
+        speech_service, "_client", httpx.AsyncClient(base_url="http://speech.test", transport=httpx.MockTransport(handler))
+    )
+    speech_service.reset_stt_state()
+    return paths
+
+
+@pytest.fixture
+def whisper(monkeypatch):
+    calls: list[str] = []
+
+    async def fake(audio: bytes, filename: str) -> str:
+        calls.append(filename)
+        return "What is a queue?"
+
+    monkeypatch.setattr(speech_service, "_transcribe_fallback", fake)
     return calls
 
 
@@ -97,3 +124,35 @@ def test_upstream_failure_is_503(client, monkeypatch):
     resp = client.post("/api/v1/speech/synthesize", json={"text": "hello"}, headers=auth("student-token"))
     assert resp.status_code == 503
     assert "voice service" in resp.json()["detail"]
+
+
+def _post_audio(client):
+    return client.post("/api/v1/speech/transcribe", files={"file": ("q.wav", WAV, "audio/wav")}, headers=auth("student-token"))
+
+
+def test_transcribe_falls_back_and_skips_broken_service(client, monkeypatch, whisper):
+    paths = _upstream(monkeypatch, 500, {"detail": "Speech Recognition canceled: CancellationReason.EndOfStream."})
+    first = _post_audio(client)
+    assert first.status_code == 200 and first.json() == {"text": "What is a queue?"}
+    second = _post_audio(client)
+    assert second.status_code == 200
+    assert paths == ["/stt"]  # the failing service isn't retried during the cooldown
+    assert len(whisper) == 2
+
+
+def test_no_speech_is_empty_text_not_an_outage(client, monkeypatch, whisper):
+    _upstream(monkeypatch, 400, {"detail": "No speech could be recognized. Reason: NoMatchReason.InitialSilenceTimeout"})
+    resp = _post_audio(client)
+    assert resp.status_code == 200 and resp.json() == {"text": ""}
+    assert whisper == []
+
+
+def test_transcribe_503_when_fallback_also_fails(client, monkeypatch):
+    _upstream(monkeypatch, 500, {"detail": "boom"})
+
+    async def broken(audio: bytes, filename: str) -> str:
+        raise speech_service.ExternalServiceError("speech", "groq down")
+
+    monkeypatch.setattr(speech_service, "_transcribe_fallback", broken)
+    resp = _post_audio(client)
+    assert resp.status_code == 503

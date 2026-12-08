@@ -29,7 +29,7 @@ def _reasoning_kwargs(model: str) -> dict:
     return {}
 
 
-def _get_client() -> AsyncGroq:
+def get_client() -> AsyncGroq:
     global _client
     if _client is None:
         _client = AsyncGroq(api_key=settings.groq_api_key, timeout=settings.llm_timeout_seconds, max_retries=2)
@@ -55,7 +55,7 @@ async def complete(
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
     try:
-        completion = await _get_client().chat.completions.create(**kwargs)
+        completion = await get_client().chat.completions.create(**kwargs)
     except Exception as e:
         raise ExternalServiceError("llm", str(e))
     return _normalize(completion.choices[0].message.content or "")
@@ -82,7 +82,7 @@ async def stream(
 ) -> AsyncIterator[str]:
     model = model or settings.llm_model
     try:
-        response = await _get_client().chat.completions.create(
+        response = await get_client().chat.completions.create(
             model=model,
             messages=messages,
             temperature=settings.llm_temperature if temperature is None else temperature,

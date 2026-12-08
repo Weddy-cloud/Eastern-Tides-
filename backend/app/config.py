@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     speech_default_voice: str = "en-US-JennyNeural"
     speech_max_audio_mb: int = 10
     tts_max_chars: int = 2500
+    # If the speech service can't transcribe, use Whisper on Groq (GROQ_API_KEY) instead.
+    stt_fallback_enabled: bool = True
+    stt_fallback_model: str = "whisper-large-v3-turbo"
 
     max_upload_mb: int = 25
     max_pdf_pages: int = 400

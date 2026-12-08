@@ -8,11 +8,13 @@ It runs on a host that sleeps when idle; `warm_up` lets the UI wake it before it
 
 import logging
 import re
+import time
 
 import httpx
 
 from app.config import settings
 from app.core.errors import ExternalServiceError
+from app.services import llm_service
 
 logger = logging.getLogger(__name__)
 
@@ -75,11 +77,23 @@ async def warm_up() -> bool:
         return False
 
 
-async def transcribe(audio: bytes, filename: str, content_type: str) -> str:
+STT_COOLDOWN_SECONDS = 300
+_stt_down_until = 0.0
+
+
+def reset_stt_state() -> None:
+    global _stt_down_until
+    _stt_down_until = 0.0
+
+
+async def _transcribe_primary(audio: bytes, filename: str, content_type: str) -> str:
     try:
         res = await _get_client().post("/stt", files={"file": (filename, audio, content_type)})
     except httpx.HTTPError as e:
         raise ExternalServiceError("speech", f"stt request failed: {e}")
+    # The service answers 400 "No speech could be recognized" for silence: that's an empty result, not an outage.
+    if res.status_code == 400 and "no speech" in res.text.lower():
+        return ""
     if res.status_code != 200:
         raise ExternalServiceError("speech", f"stt returned {res.status_code}: {res.text[:200]}")
     try:
@@ -87,6 +101,36 @@ async def transcribe(audio: bytes, filename: str, content_type: str) -> str:
     except ValueError:
         raise ExternalServiceError("speech", "stt returned invalid JSON")
     return str(data.get("text") or "").strip()
+
+
+async def _transcribe_fallback(audio: bytes, filename: str) -> str:
+    try:
+        result = await llm_service.get_client().audio.transcriptions.create(
+            file=(filename, audio),
+            model=settings.stt_fallback_model,
+            language="en",
+            response_format="json",
+        )
+    except Exception as e:
+        raise ExternalServiceError("speech", f"fallback stt failed: {e}")
+    return (result.text or "").strip()
+
+
+async def transcribe(audio: bytes, filename: str, content_type: str) -> str:
+    """Transcribe with the speech service, falling back to Groq Whisper if it fails.
+
+    After a failure the service is skipped for a few minutes so users don't wait on it each time.
+    """
+    global _stt_down_until
+    if not settings.stt_fallback_enabled:
+        return await _transcribe_primary(audio, filename, content_type)
+    if time.monotonic() >= _stt_down_until:
+        try:
+            return await _transcribe_primary(audio, filename, content_type)
+        except ExternalServiceError as e:
+            logger.warning("Speech service STT failed, using fallback for %ss: %s", STT_COOLDOWN_SECONDS, e)
+            _stt_down_until = time.monotonic() + STT_COOLDOWN_SECONDS
+    return await _transcribe_fallback(audio, filename)
 
 
 async def synthesize(text: str, voice: str) -> bytes:

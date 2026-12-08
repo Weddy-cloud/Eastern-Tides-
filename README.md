@@ -193,6 +193,7 @@ All backend settings come from `backend/.env`; see [`backend/.env.example`](back
 | `RATE_LIMIT_STUDY_PER_MINUTE` | `5` | New study guides and quizzes per user per minute |
 | `RATE_LIMIT_UPLOAD_PER_HOUR` | `60` | Uploads per lecturer per hour |
 | `SPEECH_SERVICE_URL` | `https://tts-backend-5fj3.onrender.com` | Speech-to-text / text-to-speech microservice. Empty hides all voice features |
+| `STT_FALLBACK_ENABLED` | `true` | If the speech service can't transcribe, use Whisper on Groq (`STT_FALLBACK_MODEL`, default `whisper-large-v3-turbo`) and skip the service for 5 minutes |
 | `SPEECH_DEFAULT_VOICE` | `en-US-JennyNeural` | Read-aloud voice for users who haven't picked one |
 | `RATE_LIMIT_SPEECH_PER_MINUTE` | `40` | Transcriptions plus read-aloud chunks per user per minute (one answer is several chunks) |
 
