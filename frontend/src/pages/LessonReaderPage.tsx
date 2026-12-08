@@ -8,6 +8,7 @@ import { getCourse } from "../api/courses";
 import Badge, { CourseCode } from "../components/ui/Badge";
 import { ButtonLink } from "../components/ui/Button";
 import Markdown from "../components/ui/Markdown";
+import ListenButton from "../components/voice/ListenButton";
 import PageHeader from "../components/ui/PageHeader";
 import { PageSpinner } from "../components/ui/Spinner";
 import { cn } from "../lib/utils";
@@ -17,6 +18,12 @@ import NotFoundPage from "./NotFoundPage";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useOpenSource } from "../hooks/useOpenSource";
 import { lessonUrl } from "../lib/urls";
+
+/** What "Listen" reads for a lesson section: its heading, body, then the key points as a recap. */
+function sectionScript(s: SectionWithId): string {
+  const recap = s.key_points.length ? `\n\nKey points:\n${s.key_points.map((p) => `- ${p}`).join("\n")}` : "";
+  return `## ${s.title}\n\n${s.content}${recap}`;
+}
 
 function pagesLabel(s: SectionWithId) {
   if (!s.page_start) return "";
@@ -128,15 +135,18 @@ export default function LessonReaderPage() {
                   <span className="mr-2 font-mono text-sm text-muted">{String(i + 1).padStart(2, "0")}</span>
                   {s.title}
                 </h2>
-                {s.page_start && (
-                  <button
-                    onClick={() => openSource({ url: m.file_url, title: m.title, page: s.page_start })}
-                    className="shrink-0 font-mono text-xs text-tide hover:underline"
-                    title="Open these pages of the original PDF"
-                  >
-                    {pagesLabel(s)}
-                  </button>
-                )}
+                <div className="flex shrink-0 items-center gap-3">
+                  <ListenButton id={`lesson-${s.id}`} text={sectionScript(s)} />
+                  {s.page_start && (
+                    <button
+                      onClick={() => openSource({ url: m.file_url, title: m.title, page: s.page_start })}
+                      className="shrink-0 font-mono text-xs text-tide hover:underline"
+                      title="Open these pages of the original PDF"
+                    >
+                      {pagesLabel(s)}
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="prose-lesson">
                 <Markdown text={s.content} />

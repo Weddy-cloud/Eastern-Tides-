@@ -1,13 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, MessageSquarePlus, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { AudioLines, History, MessageSquarePlus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { deleteChatSession, getChatSessions } from "../../api/chat";
 import { useChat } from "../../hooks/useChat";
+import { canRecord, useSpeechConfig, useSpeechPlayer, useVoicePrefs } from "../../hooks/useSpeech";
+import { useToast } from "../../hooks/useToast";
+import { useVoiceInput } from "../../hooks/useVoiceInput";
+import { createSpeechStream } from "../../lib/speech";
+import { player, warmSpeech } from "../../lib/speechPlayer";
 import { cn, timeAgo } from "../../lib/utils";
 import type { Course } from "../../types/course";
 import type { Material } from "../../types/material";
 import { IconButton } from "../ui/Button";
 import { Select } from "../ui/Field";
+import VoiceModeBar, { type VoiceModeState } from "../voice/VoiceModeBar";
+import VoiceSettings from "../voice/VoiceSettings";
 import ChatComposer from "./ChatComposer";
 import ChatTurn from "./ChatTurn";
 
@@ -49,7 +56,137 @@ export default function ChatPanel({ course, materials }: { course: Course; mater
 
   const readyMaterials = useMemo(() => materials.filter((m) => m.status === "ready"), [materials]);
   const starters = useMemo(() => starterQuestions(materials), [materials]);
-  const send = (q: string) => chat.send(q, focus ? [focus] : undefined);
+
+  /* ---------- Voice ---------- */
+  const speech = useSpeechConfig();
+  const prefs = useVoicePrefs();
+  const snap = useSpeechPlayer();
+  const voiceInput = useVoiceInput();
+  const toast = useToast();
+  const micAvailable = !!speech && canRecord();
+  const [draft, setDraft] = useState("");
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const voiceModeRef = useRef(voiceMode);
+  const readAloud = !!speech && (voiceMode || prefs.autoRead);
+
+  useEffect(() => {
+    if (speech) warmSpeech();
+  }, [speech]);
+
+  const send = (q: string, viaVoice = false) => {
+    if (readAloud) player.unlock();
+    chat.send(q, focus ? [focus] : undefined, { viaVoice });
+  };
+  const sendRef = useRef(send);
+  const lastTurnIdRef = useRef(lastTurn?.id);
+  const turnIds = useRef(new Set<string>());
+  useEffect(() => {
+    voiceModeRef.current = voiceMode;
+    sendRef.current = send;
+    lastTurnIdRef.current = lastTurn?.id;
+    turnIds.current = new Set(chat.turns.map((t) => t.id));
+  });
+  const { listen } = voiceInput;
+
+  const dictate = async () => {
+    const r = await voiceInput.listen();
+    if (r.text) setDraft((d) => (d.trim() ? `${d.trim()} ${r.text}` : r.text!));
+    else if (r.reason === "silent") toast.info("Didn't catch that. Try again a little closer to the mic.");
+    else if (r.reason === "error") toast.error(r.error ?? "Voice input failed.");
+  };
+
+  /** One hands-free exchange: listen until the speaker pauses, then ask. */
+  const converse = useCallback(async () => {
+    player.unlock();
+    setNotice(null);
+    const r = await listen({ autoStopOnSilence: true });
+    if (!voiceModeRef.current) return;
+    if (r.text) sendRef.current(r.text, true);
+    else if (r.reason === "silent") setNotice("I didn't hear anything. Tap the mic when you're ready.");
+    else if (r.reason === "error") setNotice(r.error ?? "Voice input failed.");
+  }, [listen]);
+
+  const handledFinish = useRef(0);
+  const enterVoiceMode = () => {
+    handledFinish.current = Date.now();
+    setVoiceMode(true);
+    void converse();
+  };
+  const exitVoiceMode = () => {
+    setVoiceMode(false);
+    setNotice(null);
+    voiceInput.cancel();
+    if (lastTurn && player.getSnapshot().ownerId === lastTurn.id) player.stop();
+  };
+
+  // Speak the newest answer while it streams in.
+  const speakRef = useRef<{ id: string; fed: string; push: (t: string) => void; flush: () => void; closed: boolean } | null>(
+    null,
+  );
+  useEffect(() => {
+    const t = lastTurn;
+    if (!t || !readAloud) return;
+    let s = speakRef.current;
+    if (s?.id !== t.id) {
+      if (t.status !== "searching" && t.status !== "writing") return;
+      player.start(t.id);
+      const stream = createSpeechStream((text) => player.append(t.id, text));
+      s = speakRef.current = { id: t.id, fed: "", push: stream.push, flush: stream.flush, closed: false };
+    }
+    if (s.closed) return;
+    if (t.answer.length > s.fed.length && t.answer.startsWith(s.fed)) {
+      s.push(t.answer.slice(s.fed.length));
+      s.fed = t.answer;
+    }
+    if (t.status === "done") {
+      s.flush();
+      player.finish(t.id);
+      s.closed = true;
+    } else if (t.status === "error" || t.status === "stopped") {
+      s.closed = true;
+      if (player.getSnapshot().ownerId === t.id) player.stop();
+    }
+  }, [lastTurn, readAloud]);
+
+  // In voice mode, listen for the follow-up as soon as the answer has been read out.
+  useEffect(() => {
+    if (!voiceMode) return;
+    return player.subscribe(() => {
+      const f = player.getSnapshot().finished;
+      if (!f || f.at <= handledFinish.current) return;
+      handledFinish.current = f.at;
+      if (f.ownerId === lastTurnIdRef.current) void converse();
+    });
+  }, [voiceMode, converse]);
+
+  // Don't keep reading this course's answers after leaving the page.
+  useEffect(
+    () => () => {
+      const owner = player.getSnapshot().ownerId;
+      if (owner && turnIds.current.has(owner)) player.stop();
+    },
+    [],
+  );
+
+  const answerAudio = !!lastTurn && snap.ownerId === lastTurn.id;
+  const voiceState: VoiceModeState =
+    voiceInput.phase === "recording"
+      ? "listening"
+      : voiceInput.phase === "transcribing"
+        ? "transcribing"
+        : answerAudio && (snap.status === "playing" || snap.status === "paused")
+          ? "speaking"
+          : chat.isBusy || (answerAudio && snap.status === "loading")
+            ? "thinking"
+            : "idle";
+
+  const onOrb = () => {
+    if (voiceState === "listening") return voiceInput.stop();
+    if (voiceState === "thinking") chat.stop();
+    player.stop();
+    void converse();
+  };
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
@@ -66,11 +203,31 @@ export default function ChatPanel({ course, materials }: { course: Course; mater
               ))}
             </Select>
           </label>
-          <div className="ml-auto flex gap-1">
+          <div className="ml-auto flex items-center gap-1">
+            {micAvailable && !voiceMode && (
+              <button
+                type="button"
+                onClick={enterVoiceMode}
+                onMouseEnter={warmSpeech}
+                className="mr-1 inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-xs font-medium text-ink-2 transition-colors hover:border-tide/40 hover:text-ink"
+                title="Talk to the assistant and hear its answers"
+              >
+                <AudioLines className="h-3.5 w-3.5" /> Voice mode
+              </button>
+            )}
+            <VoiceSettings />
             <IconButton label="Conversation history" onClick={() => setShowHistory((s) => !s)} className="lg:hidden">
               <History className="h-4 w-4" />
             </IconButton>
-            <IconButton label="New conversation" onClick={chat.newSession} disabled={!chat.turns.length}>
+            <IconButton
+              label="New conversation"
+              onClick={() => {
+                speakRef.current = null;
+                player.stop();
+                chat.newSession();
+              }}
+              disabled={!chat.turns.length}
+            >
               <MessageSquarePlus className="h-4 w-4" />
             </IconButton>
           </div>
@@ -107,7 +264,29 @@ export default function ChatPanel({ course, materials }: { course: Course; mater
         </div>
 
         <div className="sticky bottom-0 mt-6 bg-gradient-to-t from-paper from-70% to-transparent pt-4 pb-4">
-          <ChatComposer onSend={send} onStop={chat.stop} busy={chat.isBusy} autoFocus />
+          {voiceMode && (
+            <VoiceModeBar state={voiceState} level={voiceInput.level} notice={notice} onOrb={onOrb} onExit={exitVoiceMode} />
+          )}
+          <ChatComposer
+            value={draft}
+            onChange={setDraft}
+            onSend={(q) => send(q)}
+            onStop={chat.stop}
+            busy={chat.isBusy}
+            autoFocus={!voiceMode}
+            voice={
+              micAvailable && !voiceMode
+                ? {
+                    phase: voiceInput.phase,
+                    levels: voiceInput.levels,
+                    elapsed: voiceInput.elapsed,
+                    onMic: dictate,
+                    onStop: voiceInput.stop,
+                    onCancel: voiceInput.cancel,
+                  }
+                : undefined
+            }
+          />
           <p className="mt-2 text-center text-[0.6875rem] text-muted">
             The assistant can make mistakes. Check the cited page before relying on an answer.
           </p>
@@ -124,6 +303,7 @@ export default function ChatPanel({ course, materials }: { course: Course; mater
               <li key={s.session_id} className="group flex items-center">
                 <button
                   onClick={() => {
+                    player.stop();
                     chat.openSession(s.session_id);
                     setShowHistory(false);
                   }}

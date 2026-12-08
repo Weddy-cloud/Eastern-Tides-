@@ -1,0 +1,43 @@
+import apiClient from "./client";
+
+export interface Voice {
+  id: string;
+  label: string;
+  accent: string;
+  gender: string;
+}
+
+export interface SpeechConfig {
+  enabled: boolean;
+  default_voice: string;
+  voices: Voice[];
+  max_chars: number;
+  max_audio_mb: number;
+}
+
+export async function getSpeechConfig(): Promise<SpeechConfig> {
+  const { data } = await apiClient.get("/speech/config");
+  return data;
+}
+
+/** Wake the speech host (it sleeps when idle). Failures are irrelevant: the real call will report them. */
+export async function warmUpSpeech(): Promise<void> {
+  await apiClient.post("/speech/warmup", null, { timeout: 90_000 }).catch(() => {});
+}
+
+export async function transcribe(audio: Blob, signal?: AbortSignal): Promise<string> {
+  const ext = audio.type.includes("wav") ? "wav" : audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
+  const form = new FormData();
+  form.append("file", audio, `question.${ext}`);
+  const { data } = await apiClient.post("/speech/transcribe", form, { signal, timeout: 120_000 });
+  return data.text ?? "";
+}
+
+export async function synthesize(text: string, voice: string | undefined, signal?: AbortSignal): Promise<Blob> {
+  const { data } = await apiClient.post(
+    "/speech/synthesize",
+    { text, voice },
+    { responseType: "blob", signal, timeout: 120_000 },
+  );
+  return data;
+}

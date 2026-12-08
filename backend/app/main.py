@@ -22,8 +22,10 @@ from app.routers import (
     health,
     lecturer,
     materials,
+    speech,
     study,
 )
+from app.services import speech_service
 from app.services.content_service import resume_pending_drafts
 from app.services.ingestion_service import resume_pending_ingestions
 
@@ -47,6 +49,7 @@ async def lifespan(app: FastAPI):
     yield
     for t in _background:
         t.cancel()
+    await speech_service.close()
     await close_db()
 
 
@@ -73,5 +76,5 @@ app.add_middleware(
 )
 app.add_middleware(RequestContextMiddleware, hsts=settings.is_production)
 
-for r in (health, auth, courses, materials, content, chat, assignments, community, discussions, study, lecturer, admin):
+for r in (health, auth, courses, materials, content, chat, assignments, community, discussions, study, speech, lecturer, admin):
     app.include_router(r.router)

@@ -4,8 +4,9 @@
 
 # Content Security Policy. Clerk needs its Frontend API host (scripts, API calls) and Cloudflare
 # Turnstile (bot protection on sign-up); Cloudinary serves PDFs into the source-viewer iframe.
+# media-src allows blob: audio for read-aloud; Permissions-Policy allows the mic for voice questions.
 map $host $content_security_policy {
-    default "default-src 'self'; script-src 'self' ${CSP_CLERK_ORIGIN} https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://img.clerk.com https://res.cloudinary.com; connect-src 'self' ${CSP_CLERK_ORIGIN} https://clerk-telemetry.com ${CSP_API_ORIGIN}; frame-src https://res.cloudinary.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    default "default-src 'self'; script-src 'self' ${CSP_CLERK_ORIGIN} https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://img.clerk.com https://res.cloudinary.com; connect-src 'self' ${CSP_CLERK_ORIGIN} https://clerk-telemetry.com ${CSP_API_ORIGIN}; frame-src https://res.cloudinary.com https://challenges.cloudflare.com; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 }
 
 server {
@@ -31,7 +32,7 @@ server {
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header X-Frame-Options DENY always;
-        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Permissions-Policy "camera=(), microphone=(self), geolocation=()" always;
         try_files $uri =404;
     }
 
@@ -55,7 +56,7 @@ server {
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header X-Frame-Options DENY always;
-        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Permissions-Policy "camera=(), microphone=(self), geolocation=()" always;
         try_files $uri /index.html;
     }
 }

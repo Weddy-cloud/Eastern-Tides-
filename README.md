@@ -9,6 +9,7 @@ Course materials in one place, with a study assistant that answers **only** from
 **Students**
 - Browse the course catalogue and enroll.
 - **Ask** a course anything. Answers stream in live, cite numbered sources (`[1]`, `[2]`), and clicking a citation opens the PDF at that page in a side panel. Follow-up questions understand the conversation; past conversations are saved per course. Answers can be focused on a single material.
+- **Voice**: tap the mic to dictate a question (it's transcribed into the box for you to check), or switch on **Voice mode** for a hands-free conversation: speak, hear the answer read aloud while it's still being written, and it listens again for your follow-up. Every answer, lesson section and community post has a **Listen** button. Voice, speed (0.75×–1.5×) and "read new answers aloud" are set from the chat's settings menu and remembered per browser.
 - **Assignment help**: paste a question and get a ranked reading list of relevant pages, not a written answer.
 - **Study guides**: an overview, key points with page references, and key-term flashcards for any material.
 - **Practice quizzes**: multiple-choice questions from a material (optionally a page range). Answers are graded on the server and only revealed after submission, with explanations and the page to revisit.
@@ -191,6 +192,9 @@ All backend settings come from `backend/.env`; see [`backend/.env.example`](back
 | `RATE_LIMIT_CHAT_PER_MINUTE` | `15` | Chat and assignment-help requests per user per minute |
 | `RATE_LIMIT_STUDY_PER_MINUTE` | `5` | New study guides and quizzes per user per minute |
 | `RATE_LIMIT_UPLOAD_PER_HOUR` | `60` | Uploads per lecturer per hour |
+| `SPEECH_SERVICE_URL` | `https://tts-backend-5fj3.onrender.com` | Speech-to-text / text-to-speech microservice. Empty hides all voice features |
+| `SPEECH_DEFAULT_VOICE` | `en-US-JennyNeural` | Read-aloud voice for users who haven't picked one |
+| `RATE_LIMIT_SPEECH_PER_MINUTE` | `40` | Transcriptions plus read-aloud chunks per user per minute (one answer is several chunks) |
 
 Frontend (`frontend/.env`): `VITE_API_URL` (leave it empty to call the API on the same origin through a proxy) and `VITE_CLERK_PUBLISHABLE_KEY`.
 
@@ -209,11 +213,14 @@ All endpoints are under `/api/v1` and need a Clerk bearer token, except health c
 | Announcements | `GET/POST /courses/{id}/announcements`, `GET /announcements/feed`, `PATCH/DELETE /announcements/{id}` |
 | Notifications | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` |
 | Study | `GET /materials/{id}/summary`, `POST /quizzes`, `GET /quizzes/{id}`, `POST /quizzes/{id}/submit`, `GET /me/progress` |
+| Speech | `GET /speech/config`, `POST /speech/warmup`, `POST /speech/transcribe` (multipart `file`), `POST /speech/synthesize` (`{text, voice}` → `audio/wav`) |
 | Lecturer portal | `GET /lecturer/overview` |
 | Admin | `GET /admin/stats`, `GET /admin/users`, `PATCH /admin/users/{id}/role`, `PATCH /admin/users/{id}/suspension`, `GET /admin/audit-logs` |
 | Health | `GET /health`, `GET /health/ready` (outside `/api/v1`) |
 
-The stream endpoint sends these events in order: `status` (searching, then writing), `meta` (numbered citations), many `token` events, then `done` (with the saved message ID). If something fails mid-answer it sends `error` instead of `done`. Every error response has the shape `{detail, code, request_id}`. Quote the `request_id` when reporting a problem; it appears in the server logs.
+The stream endpoint sends these events in order: `status` (searching, then writing), `meta` (numbered citations), many `token` events, then `done` (with the saved message ID). If something fails mid-answer it sends `error` instead of `done`. Every error response has the shape `{detail, code, request_id}`.
+
+Speech goes through the API rather than straight to the microservice: the service has no CORS or auth, and an unknown voice makes it fail, so the API adds sign-in, rate limits, size caps and a voice allow-list. The browser converts recordings to 16 kHz mono WAV before upload. Read-aloud splits text into chunks (a short first one so audio starts quickly, then larger ones fetched while earlier audio plays), and streamed answers are spoken sentence by sentence as they arrive. The speech host sleeps when idle, so the chat page calls `/speech/warmup` when it opens. Quote the `request_id` when reporting a problem; it appears in the server logs.
 
 ## Quality checks
 

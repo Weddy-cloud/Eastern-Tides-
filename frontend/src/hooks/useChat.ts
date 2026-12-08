@@ -17,6 +17,8 @@ export interface Turn {
   feedback?: number | null;
   lecturerReply?: string | null;
   error?: string;
+  /** Asked by voice in this session. */
+  viaVoice?: boolean;
 }
 
 export function useChat(courseId: string) {
@@ -35,9 +37,9 @@ export function useChat(courseId: string) {
   const isBusy = turns.some((t) => t.status === "searching" || t.status === "writing");
 
   const send = useCallback(
-    async (question: string, materialIds?: string[]) => {
+    async (question: string, materialIds?: string[], opts: { viaVoice?: boolean } = {}) => {
       const id = newId();
-      setTurns((prev) => [...prev, { id, question, answer: "", citations: [], status: "searching" }]);
+      setTurns((prev) => [...prev, { id, question, answer: "", citations: [], status: "searching", viaVoice: opts.viaVoice }]);
       const controller = new AbortController();
       abortRef.current = controller;
       try {
@@ -78,7 +80,7 @@ export function useChat(courseId: string) {
   const retry = useCallback(
     (turn: Turn) => {
       setTurns((prev) => prev.filter((t) => t.id !== turn.id));
-      send(turn.question);
+      send(turn.question, undefined, { viaVoice: turn.viaVoice });
     },
     [send],
   );

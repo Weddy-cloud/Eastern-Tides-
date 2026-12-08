@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 60.0
     chat_history_turns: int = 3
 
+    # Speech microservice (Azure-backed STT/TTS). Empty URL disables voice features.
+    speech_service_url: str = "https://tts-backend-5fj3.onrender.com"
+    speech_timeout_seconds: float = 90.0
+    speech_default_voice: str = "en-US-JennyNeural"
+    speech_max_audio_mb: int = 10
+    tts_max_chars: int = 2500
+
     max_upload_mb: int = 25
     max_pdf_pages: int = 400
     ingestion_concurrency: int = 2
@@ -64,6 +71,8 @@ class Settings(BaseSettings):
     rate_limit_study_per_minute: int = 5
     rate_limit_upload_per_hour: int = 60
     rate_limit_community_per_hour: int = 30
+    # Read-aloud splits an answer into several synthesis calls, so this is higher than chat.
+    rate_limit_speech_per_minute: int = 40
 
     # Upload review: extracted PDF text is sent to the LLM in batches of about this many
     # characters to be organised into sections the lecturer approves before indexing.
@@ -91,6 +100,14 @@ class Settings(BaseSettings):
     @cached_property
     def authorized_party_list(self) -> list[str]:
         return [p.strip() for p in self.clerk_authorized_parties.split(",") if p.strip()]
+
+    @property
+    def speech_enabled(self) -> bool:
+        return bool(self.speech_service_url.strip())
+
+    @property
+    def speech_max_audio_bytes(self) -> int:
+        return self.speech_max_audio_mb * 1024 * 1024
 
     @property
     def max_upload_bytes(self) -> int:

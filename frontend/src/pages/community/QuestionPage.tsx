@@ -25,6 +25,7 @@ import Button from "../../components/ui/Button";
 import { Dialog } from "../../components/ui/Dialog";
 import { Field, Input, Textarea } from "../../components/ui/Field";
 import Markdown from "../../components/ui/Markdown";
+import ListenButton from "../../components/voice/ListenButton";
 import PageHeader from "../../components/ui/PageHeader";
 import { PageSpinner } from "../../components/ui/Spinner";
 
@@ -186,7 +187,8 @@ function AnswerItem({ a, q }: { a: Answer; q: QuestionDetail }) {
           </div>
         )}
         <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
-          <div className="flex gap-3">
+          <div className="flex items-center gap-3">
+            {!editing && <ListenButton id={`answer-${a.id}`} text={a.body} className="-ml-2" />}
             {a.can_edit && !editing && (
               <>
                 <ActionLink onClick={() => setEditing(true)}>
@@ -392,6 +394,7 @@ export default function QuestionPage() {
           ) : (
             <>
               <Markdown text={q.body} />
+              <ListenButton id={`question-${q.id}`} text={`${q.title}\n\n${q.body}`} label="Listen" className="-ml-2 mt-2" />
               {q.tags.length > 0 && (
                 <div className="mt-4 flex flex-wrap gap-1.5">
                   {q.tags.map((t) => (

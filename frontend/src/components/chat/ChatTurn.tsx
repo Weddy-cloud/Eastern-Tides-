@@ -1,10 +1,12 @@
-import { AlertTriangle, BadgeCheck, FileText, MessageSquareReply, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AlertTriangle, BadgeCheck, FileText, MessageSquareReply, Mic, RotateCcw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import type { Turn } from "../../hooks/useChat";
 import { cn } from "../../lib/utils";
 
 import Markdown from "../ui/Markdown";
+import ListenButton from "../voice/ListenButton";
 import { useOpenSource } from "../../hooks/useOpenSource";
+import { useSpeechPlayer } from "../../hooks/useSpeech";
 
 function SourceList({ turn }: { turn: Turn }) {
   const open = useOpenSource();
@@ -38,7 +40,7 @@ function Feedback({ turn, onRate }: { turn: Turn; onRate: (value: number, commen
   const [comment, setComment] = useState("");
   if (!turn.messageId) return null;
   return (
-    <div className="mt-3">
+    <div>
       <div className="flex items-center gap-1 text-muted">
         <span className="mr-1 text-xs">Was this helpful?</span>
         <button
@@ -96,10 +98,14 @@ export default function ChatTurn({
   onRetry: () => void;
 }) {
   const pending = turn.status === "searching" || (turn.status === "writing" && !turn.answer);
+  const speaking = useSpeechPlayer().ownerId === turn.id;
   return (
     <article className="space-y-3">
       <div className="flex justify-end">
         <p className="max-w-[85%] rounded-lg rounded-br-sm bg-ink px-4 py-2.5 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-paper">
+          {turn.viaVoice && (
+            <Mic className="mr-1.5 inline h-3.5 w-3.5 -translate-y-px opacity-60" aria-label="Asked by voice" />
+          )}
           {turn.question}
         </p>
       </div>
@@ -152,11 +158,12 @@ export default function ChatTurn({
           </div>
         )}
 
-        {turn.status === "done" && (
-          <>
-            <SourceList turn={turn} />
-            <Feedback turn={turn} onRate={onRate} />
-          </>
+        {turn.status === "done" && <SourceList turn={turn} />}
+        {(turn.status === "done" || speaking) && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            {turn.status === "done" ? <Feedback turn={turn} onRate={onRate} /> : <span />}
+            <ListenButton id={turn.id} text={turn.answer} />
+          </div>
         )}
       </div>
     </article>

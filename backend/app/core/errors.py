@@ -45,7 +45,9 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=503,
             content=_body(
-                "The AI service is temporarily unavailable. Please try again in a moment.",
+                "The voice service is temporarily unavailable. Please try again in a moment."
+                if exc.service == "speech"
+                else "The AI service is temporarily unavailable. Please try again in a moment.",
                 "service_unavailable",
             ),
         )

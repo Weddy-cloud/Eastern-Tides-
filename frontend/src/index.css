@@ -67,6 +67,15 @@
       opacity: 1;
     }
   }
+  @keyframes speak {
+    0%,
+    100% {
+      transform: scaleY(0.3);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
 }
 
 /*
