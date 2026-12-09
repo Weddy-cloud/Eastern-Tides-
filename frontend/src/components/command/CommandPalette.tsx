@@ -22,7 +22,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { getCourses } from "../../api/courses";
 import { useDebounced } from "../../hooks/useDebounced";
-import { STAFF_HOME, isStaff, useCurrentUser } from "../../hooks/useCurrentUser";
+import { CMS_HOME, STAFF_HOME, isStaff, useCurrentUser } from "../../hooks/useCurrentUser";
 import { useTheme } from "../../hooks/useTheme";
 import { filterCommands, openShortcuts, uniqueById, type Command } from "../../lib/commands";
 import { trapTabKey } from "../../lib/focus";
@@ -41,6 +41,18 @@ function courseCommand(course: Course, group: string, go: (to: string) => void, 
     perform: () => go(manage ? `/lecturer/courses/${course.id}` : `/courses/${course.id}`),
   };
 }
+
+const CMS_LINKS: readonly [label: string, to: string, keywords: string][] = [
+  ["Admin CMS", CMS_HOME, "admin overview platform"],
+  ["CMS: People", "/cms/users", "admin users roles suspend enroll"],
+  ["CMS: Courses", "/cms/courses", "admin archive transfer owner"],
+  ["CMS: Materials", "/cms/materials", "admin uploads drafts reindex failed"],
+  ["CMS: FAQs & announcements", "/cms/publishing", "admin faq news"],
+  ["CMS: AI conversations", "/cms/conversations", "admin chat review feedback"],
+  ["CMS: Community moderation", "/cms/community", "admin discussions questions"],
+  ["CMS: Broadcast", "/cms/broadcast", "admin notify message everyone"],
+  ["CMS: Audit log", "/cms/audit", "admin history who changed"],
+];
 
 /** Rendered only while open, so its query and selection reset each time it opens. */
 export default function CommandPalette({ variant, onClose }: { variant: ShellVariant; onClose: () => void }) {
@@ -94,7 +106,10 @@ export default function CommandPalette({ variant, onClose }: { variant: ShellVar
             : []),
         ];
     nav.push({ id: "nav:profile", group: "Go to", label: "Profile & data", keywords: "account export", icon: <UserRound />, perform: () => go("/profile") });
-    if (admin) nav.push({ id: "nav:admin", group: "Go to", label: "Platform admin", keywords: "users roles audit", icon: <ShieldCheck />, perform: () => go("/admin") });
+    if (admin)
+      nav.push(
+        ...CMS_LINKS.map<Command>(([label, to, keywords]) => ({ id: `nav:${to}`, group: "Go to", label, keywords, icon: <ShieldCheck />, perform: () => go(to) })),
+      );
 
     const courses = uniqueById([
       ...(inPortal ? (teachingQ.data?.items ?? []).map((c) => courseCommand(c, "Your courses", go, true)) : []),

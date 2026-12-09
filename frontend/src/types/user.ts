@@ -24,26 +24,3 @@ export interface Paginated<T> {
   page: number;
   limit: number;
 }
-
-export interface AuditLog {
-  id: string;
-  actor_email: string;
-  action: string;
-  target_type: string;
-  target_id: string | null;
-  details: Record<string, unknown>;
-  created_at: string;
-}
-
-export interface PlatformStats {
-  users: number;
-  students: number;
-  lecturers: number;
-  courses: number;
-  materials: number;
-  failed_materials: number;
-  questions: number;
-  questions_last_7d: number;
-  unanswered_last_7d: number;
-  active_users_last_7d: number;
-}

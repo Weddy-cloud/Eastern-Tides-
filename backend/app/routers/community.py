@@ -201,6 +201,7 @@ async def delete_faq(
         raise HTTPException(status_code=404, detail="FAQ not found")
     ensure_can_manage(user, await get_course_or_404(db, str(faq["course_id"])))
     await db.faqs.delete_one({"_id": faq["_id"]})
+    await audit(db, user, "faq.delete", "faq", faq["_id"], {"question": faq.get("question", "")[:120]})
 
 
 # -------------------------------------------------------------- announcements
@@ -316,6 +317,7 @@ async def delete_announcement(
 ):
     doc = await _get_announcement_for_manage(db, announcement_id, user)
     await db.announcements.delete_one({"_id": doc["_id"]})
+    await audit(db, user, "announcement.delete", "announcement", doc["_id"], {"title": doc.get("title", "")})
 
 
 # -------------------------------------------------------------- notifications

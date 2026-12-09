@@ -382,7 +382,9 @@ def test_admin_role_management(client):
     assert resp.status_code == 400
 
     logs = client.get("/api/v1/admin/audit-logs", headers=auth("admin-token")).json()
-    assert logs[0]["action"] == "user.role_change"
+    assert logs["items"][0]["action"] == "user.role_change" and logs["total"] >= 1
+    filtered = client.get("/api/v1/admin/audit-logs", params={"action": "course."}, headers=auth("admin-token")).json()
+    assert filtered["total"] == 0
 
 
 def test_suspended_user_is_blocked(client):

@@ -20,6 +20,7 @@ export function isStaff(user?: { role?: UserRole } | null) {
 }
 
 export const STAFF_HOME = "/lecturer";
+export const CMS_HOME = "/cms";
 
 /**
  * The user's role. The API's answer (`/auth/me`, read from MongoDB) is authoritative; until it

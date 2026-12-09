@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { STAFF_HOME } from "../../hooks/useCurrentUser";
+import { CMS_HOME, STAFF_HOME } from "../../hooks/useCurrentUser";
 import { COMMAND_EVENTS, MOD_KEY } from "../../lib/commands";
 import { isTypingTarget } from "../../lib/focus";
 import type { ShellVariant } from "../layout/AppShell";
@@ -11,9 +11,11 @@ const CommandPalette = lazy(() => import("./CommandPalette"));
 
 /** "g" then a letter, like Gmail and GitHub. */
 function goToTargets(variant: ShellVariant): Record<string, string> {
-  return variant === "lecturer"
-    ? { h: STAFF_HOME, c: "/lecturer/courses", q: "/lecturer/community", p: "/profile" }
-    : { h: "/dashboard", c: "/courses", q: "/community", p: "/profile" };
+  return {
+    student: { h: "/dashboard", c: "/courses", q: "/community", p: "/profile" },
+    lecturer: { h: STAFF_HOME, c: "/lecturer/courses", q: "/lecturer/community", p: "/profile" },
+    admin: { h: CMS_HOME, c: "/cms/courses", q: "/cms/community", p: "/profile" },
+  }[variant];
 }
 
 function Keys({ keys }: { keys: string[] }) {
@@ -32,8 +34,8 @@ function Keys({ keys }: { keys: string[] }) {
 }
 
 function ShortcutsDialog({ open, onClose, variant }: { open: boolean; onClose: () => void; variant: ShellVariant }) {
-  const homeLabel = variant === "lecturer" ? "Portal overview" : "Home";
-  const coursesLabel = variant === "lecturer" ? "My courses" : "Course catalogue";
+  const homeLabel = { student: "Home", lecturer: "Portal overview", admin: "CMS overview" }[variant];
+  const coursesLabel = { student: "Course catalogue", lecturer: "My courses", admin: "All courses" }[variant];
   const groups: [string, [string[], string][]][] = [
     [
       "Anywhere",

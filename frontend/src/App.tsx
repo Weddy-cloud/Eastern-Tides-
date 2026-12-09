@@ -17,7 +17,15 @@ const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const LecturerOverviewPage = lazy(() => import("./pages/lecturer/LecturerOverviewPage"));
 const LecturerCoursesPage = lazy(() => import("./pages/lecturer/LecturerCoursesPage"));
 const ManageCoursePage = lazy(() => import("./pages/lecturer/ManageCoursePage"));
-const AdminPage = lazy(() => import("./pages/admin/AdminPage"));
+const CmsOverviewPage = lazy(() => import("./pages/cms/CmsOverviewPage"));
+const CmsUsersPage = lazy(() => import("./pages/cms/CmsUsersPage"));
+const CmsUserDetailPage = lazy(() => import("./pages/cms/CmsUserDetailPage"));
+const CmsCoursesPage = lazy(() => import("./pages/cms/CmsCoursesPage"));
+const CmsMaterialsPage = lazy(() => import("./pages/cms/CmsMaterialsPage"));
+const CmsPublishingPage = lazy(() => import("./pages/cms/CmsPublishingPage"));
+const CmsConversationsPage = lazy(() => import("./pages/cms/CmsConversationsPage"));
+const CmsBroadcastPage = lazy(() => import("./pages/cms/CmsBroadcastPage"));
+const CmsAuditPage = lazy(() => import("./pages/cms/CmsAuditPage"));
 const LessonReaderPage = lazy(() => import("./pages/LessonReaderPage"));
 const DraftReviewPage = lazy(() => import("./pages/lecturer/DraftReviewPage"));
 const EditContentPage = lazy(() => import("./pages/lecturer/EditContentPage"));
@@ -25,7 +33,7 @@ const CommunityPage = lazy(() => import("./pages/community/CommunityPage"));
 const QuestionPage = lazy(() => import("./pages/community/QuestionPage"));
 const AskQuestionPage = lazy(() => import("./pages/community/AskQuestionPage"));
 
-/** The community lives at /community, and at /lecturer/community inside the lecturer portal. */
+/** The community lives at /community, /lecturer/community in the lecturer portal, and /cms/community in the admin CMS. */
 function communityRoutes(base: string) {
   return [
     <Route key={base} path={base} element={<CommunityPage />} />,
@@ -65,10 +73,23 @@ export default function App() {
             <Route path="/courses/:courseId/ask" element={<LegacyRedirect to={(id) => `/courses/${id}`} tab="assignment" />} />
             <Route path="/quizzes/:quizId" element={<QuizPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+          </Route>
 
-            <Route element={<RoleGuard roles={["admin"]} />}>
-              <Route path="/admin" element={<AdminPage />} />
+          {/* Admin CMS: separate shell, admins only */}
+          <Route element={<RoleGuard roles={["admin"]} />}>
+            <Route element={<AppShell variant="admin" />}>
+              <Route path="/cms" element={<CmsOverviewPage />} />
+              <Route path="/cms/users" element={<CmsUsersPage />} />
+              <Route path="/cms/users/:userId" element={<CmsUserDetailPage />} />
+              <Route path="/cms/courses" element={<CmsCoursesPage />} />
+              <Route path="/cms/materials" element={<CmsMaterialsPage />} />
+              <Route path="/cms/publishing" element={<CmsPublishingPage />} />
+              <Route path="/cms/conversations" element={<CmsConversationsPage />} />
+              <Route path="/cms/broadcast" element={<CmsBroadcastPage />} />
+              <Route path="/cms/audit" element={<CmsAuditPage />} />
+              {communityRoutes("/cms/community")}
             </Route>
+            <Route path="/admin" element={<Navigate to="/cms" replace />} />
           </Route>
 
           {/* Lecturer portal: separate shell, lecturers and admins only */}

@@ -1,22 +1,28 @@
 import { UserButton } from "@clerk/react";
 import {
   ArrowLeftRight,
+  Bot,
   BookOpen,
+  FileStack,
   GraduationCap,
+  History,
   Home,
   LayoutDashboard,
   Library,
+  Megaphone,
   Menu,
   MessagesSquare,
+  Newspaper,
   Presentation,
   Search,
   ShieldCheck,
   UserRound,
+  Users,
   X,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { STAFF_HOME, isStaff, useCurrentUser } from "../../hooks/useCurrentUser";
+import { CMS_HOME, STAFF_HOME, isStaff, useCurrentUser } from "../../hooks/useCurrentUser";
 import { MOD_KEY, openCommandPalette } from "../../lib/commands";
 import { cn } from "../../lib/utils";
 import CommandCenter from "../command/CommandCenter";
@@ -24,7 +30,7 @@ import Logo from "./Logo";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "./ThemeToggle";
 
-export type ShellVariant = "student" | "lecturer";
+export type ShellVariant = "student" | "lecturer" | "admin";
 
 function NavItem({ to, icon, children, end }: { to: string; icon: ReactNode; children: ReactNode; end?: boolean }) {
   return (
@@ -73,8 +79,8 @@ function StudentNav({ staff, admin }: { staff: boolean; admin: boolean }) {
               </NavItem>
             )}
             {admin && (
-              <NavItem to="/admin" icon={<ShieldCheck />}>
-                Platform admin
+              <NavItem to={CMS_HOME} icon={<ShieldCheck />}>
+                Admin CMS
               </NavItem>
             )}
           </div>
@@ -108,10 +114,62 @@ function LecturerNav({ admin }: { admin: boolean }) {
           Course catalogue
         </NavItem>
         {admin && (
-          <NavItem to="/admin" icon={<ShieldCheck />}>
-            Platform admin
+          <NavItem to={CMS_HOME} icon={<ShieldCheck />}>
+            Admin CMS
           </NavItem>
         )}
+      </div>
+    </>
+  );
+}
+
+function CmsNav() {
+  return (
+    <>
+      <SectionLabel>Manage</SectionLabel>
+      <div className="space-y-0.5">
+        <NavItem to={CMS_HOME} icon={<LayoutDashboard />} end>
+          Overview
+        </NavItem>
+        <NavItem to="/cms/users" icon={<Users />}>
+          People
+        </NavItem>
+        <NavItem to="/cms/courses" icon={<Presentation />}>
+          Courses
+        </NavItem>
+        <NavItem to="/cms/materials" icon={<FileStack />}>
+          Materials
+        </NavItem>
+        <NavItem to="/cms/publishing" icon={<Newspaper />}>
+          FAQs & announcements
+        </NavItem>
+      </div>
+      <SectionLabel>Moderate</SectionLabel>
+      <div className="space-y-0.5">
+        <NavItem to="/cms/conversations" icon={<Bot />}>
+          AI conversations
+        </NavItem>
+        <NavItem to="/cms/community" icon={<MessagesSquare />}>
+          Community Q&A
+        </NavItem>
+      </div>
+      <SectionLabel>Platform</SectionLabel>
+      <div className="space-y-0.5">
+        <NavItem to="/cms/broadcast" icon={<Megaphone />}>
+          Broadcast
+        </NavItem>
+        <NavItem to="/cms/audit" icon={<History />}>
+          Audit log
+        </NavItem>
+      </div>
+      <SectionLabel>Workspaces</SectionLabel>
+      <div className="space-y-0.5">
+        <NavItem to={STAFF_HOME} icon={<ArrowLeftRight />}>
+          Lecturer portal
+        </NavItem>
+        <NavItem to="/dashboard" icon={<Library />}>
+          Student view
+        </NavItem>
       </div>
     </>
   );
@@ -140,7 +198,13 @@ function SidebarContent({ variant }: { variant: ShellVariant }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <SearchButton />
       <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pt-2">
-        {variant === "lecturer" ? <LecturerNav admin={admin} /> : <StudentNav staff={isStaff(user)} admin={admin} />}
+        {variant === "admin" ? (
+          <CmsNav />
+        ) : variant === "lecturer" ? (
+          <LecturerNav admin={admin} />
+        ) : (
+          <StudentNav staff={isStaff(user)} admin={admin} />
+        )}
 
         <SectionLabel>You</SectionLabel>
         <div className="space-y-0.5">
@@ -166,10 +230,15 @@ function SidebarContent({ variant }: { variant: ShellVariant }) {
 }
 
 function PortalTag({ variant }: { variant: ShellVariant }) {
-  if (variant !== "lecturer") return null;
+  if (variant === "student") return null;
   return (
-    <span className="rounded-sm bg-tide px-1.5 py-0.5 font-mono text-[0.625rem] font-medium tracking-wider text-on-accent uppercase">
-      Lecturer
+    <span
+      className={cn(
+        "rounded-sm px-1.5 py-0.5 font-mono text-[0.625rem] font-medium tracking-wider text-on-accent uppercase",
+        variant === "admin" ? "bg-sun" : "bg-tide",
+      )}
+    >
+      {variant === "admin" ? "Admin CMS" : "Lecturer"}
     </span>
   );
 }
@@ -180,8 +249,12 @@ export default function AppShell({ variant = "student" }: { variant?: ShellVaria
   const [openOn, setOpenOn] = useState<string | null>(null);
   const mobileOpen = openOn === location.pathname;
   const setMobileOpen = (open: boolean) => setOpenOn(open ? location.pathname : null);
-  const home = variant === "lecturer" ? STAFF_HOME : "/dashboard";
-  const sidebarTone = variant === "lecturer" ? "bg-tide-soft/70 border-t-2 border-t-tide" : "bg-sidebar";
+  const home = { student: "/dashboard", lecturer: STAFF_HOME, admin: CMS_HOME }[variant];
+  const sidebarTone = {
+    student: "bg-sidebar",
+    lecturer: "bg-tide-soft/70 border-t-2 border-t-tide",
+    admin: "bg-sun-soft/50 border-t-2 border-t-sun",
+  }[variant];
 
   // New page, new scroll position (tab and filter changes only touch the query string, so they keep it).
   useEffect(() => {
